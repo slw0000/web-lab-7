@@ -1,0 +1,28 @@
+.csv-page {
+    width: calc(100% - 2rem);
+    max-width: 46rem;
+    margin: 0 auto 2rem;
+}
+
+.csv-panel {
+    padding: 1.25rem;
+    border: 1px solid var(--color-border-light);
+    border-radius: 0.625rem;
+    background: var(--color-table-main-back);
+}
+
+.csv-panel h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.125rem;
+}
+
+.csv-panel__export {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border-light);
+}
+
+.csv-panel__export .buttons {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+}

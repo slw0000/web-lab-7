@@ -1,0 +1,201 @@
+:root {
+    --color-error-container: #FFCCCC;
+    --color-error-container-border: rgb(230, 68, 68);
+
+    --color-table-main-back: #fff;
+    --color-table-background: #f1f5f9;
+    --color-table-selected-row: #DEE2E6;
+
+    --color-button-accept: rgb(59, 172, 59);
+    --color-button-delete: rgb(230, 68, 68);
+    --color-button-default: rgb(68, 82, 230);
+    --color-button-disable: #ddd;
+    --color-button-font-default: white;
+    --color-button-font-disable: #777;
+
+    --color-student-info-back: #efefef;
+    --color-student-info-border: rgb(151, 151, 151);
+
+    --color-page-info-background: rgb(255 255 255 / 80%);
+    --color-background: #f8fafc;
+    --color-footer-background: #939393c6;
+
+    --color-filter-sort-panel: #f3f3f3;
+    --color-filter-toggle-border: #aaa;
+
+    --color-border-dark: black;
+    --color-border-light: #ccc;
+    --color-input-border: #888;
+
+    --color-required: red;
+    --color-text: #1e293b;
+
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-weight: 400;
+    font-size: 1.125rem;
+    color: #1e293b;
+    background-color: var(--color-background);
+}
+
+header {
+    position: relative;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+h1 {
+    width: fit-content;
+    margin: 0.5rem auto 1.5rem;
+    padding: 0.25em 0.7em;
+    background: transparent;
+    border-radius: 0.5rem;
+    text-align: center;
+    font-weight: 700;
+}
+
+a {
+  text-decoration: none;
+}
+
+/* Общее оформление кнопок для всех страниц */
+
+.buttons-container {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.buttons {
+    display: flex;
+    justify-content: center;
+    color: var(--color-button-font-default);
+    background-color: var(--color-button-default);
+    border: 1px solid var(--color-border-dark);
+    border-radius: 0.3125rem;
+    margin: 0.3125rem;
+    padding: 0.3125rem;
+    font-weight: 500;
+}
+
+.delete-button {
+    background-color: var(--color-button-delete);
+}
+
+.accept-button {
+    background-color: var(--color-button-accept);
+}
+
+.buttons:disabled {
+    color: var(--color-button-font-disable);
+    background-color: var(--color-button-disable) !important;
+    cursor: not-allowed;
+}
+
+.buttons:not(:disabled) {
+    cursor: pointer;
+}
+
+/* Карточка студента в досье */
+
+.student-card {
+    background-color: var(--color-student-info-back);
+    width: calc(100% - 32px);
+    max-width: 60rem;
+    margin: 1.25rem auto;
+    border: 1px solid var(--color-student-info-border);
+    border-radius: 0.625rem;
+    padding: 1.25rem;
+}
+
+
+
+.student-card dt {
+    font-weight: bold;
+    margin-bottom: 0.625rem;
+}
+
+
+.info-row {
+    display: grid;
+    grid-template-columns: 30% 70%;
+}
+
+/* Оформление формы добавления студента */
+
+.form-row {
+    display: grid;
+    margin-bottom: 0.9375rem;
+    grid-template-columns: 25% 75%;
+    align-items: center;
+}
+
+.form-row label {
+    font-weight: 600;
+    min-width: 6.25rem;
+}
+
+.required {
+    color: var(--color-required);
+}
+
+.student-card input,
+.student-card textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 1.875rem;
+}
+
+.student-info {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+textarea {
+    resize: vertical;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.status-message {
+    width: fit-content;
+    max-width: calc(100% - 2rem);
+    margin: 1rem auto;
+    padding: 0.625rem 1rem;
+    border: 0.0625rem solid var(--color-border-light);
+    border-radius: 0.5rem;
+    background-color: var(--color-table-background);
+    color: var(--color-text);
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* медиа запрос для адаптивности */
+
+@media (min-width: 1920px) {
+    .student-card {
+        max-width: 90rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .form-row,
+    .info-row {
+        grid-template-columns: 1fr;
+        gap: 0.3125rem;
+    }
+}
+

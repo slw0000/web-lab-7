@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:18
+    env_file:
+      - ./backend/.env
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U "$${POSTGRESQL_USER}" -d "$${POSTGRESQL_DATABASE}"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file:
+      - ./backend/.env
+    environment:
+      JWT_SECRET_KEY_LOCATION: file:/app/secrets/jwt-secret.jwk
+      NODE_STUDENT_EVENTS_URL: http://node-backend:3001/internal/student-events
+    volumes:
+      - maven-cache:/root/.m2
+      - ./backend/secrets/jwt-secret.jwk:/app/secrets/jwt-secret.jwk:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+  frontend:
+    build: ./frontend
+    env_file:
+      - ./frontend/.env
+    environment:
+      NODE_ENV: production
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: "3000"
+      NUXT_JAVA_API_BASE_URL: http://backend:8080/api
+    depends_on:
+      - backend
+
+  node-backend:
+    build: ./node-backend
+    environment:
+      JAVA_API_BASE_URL: http://backend:8080/api/
+
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "127.0.0.1:2000:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+      - node-backend
+      
+volumes:
+  postgres-data:
+  maven-cache:

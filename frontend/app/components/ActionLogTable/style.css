@@ -1,0 +1,86 @@
+.action-log {
+    width: 100%;
+}
+
+.action-log__state {
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--border-color, #d0d5dd);
+    border-radius: var(--radius, 8px);
+    color: var(--text-muted, #475467);
+}
+
+.action-log__state--error {
+    color: var(--danger-color, #b42318);
+    border-color: var(--danger-color, #b42318);
+}
+
+.action-log__scroll {
+    overflow-x: auto;
+}
+
+.action-log__table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.action-log__table th,
+.action-log__table td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color, #d0d5dd);
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    border: 1px solid currentColor;
+}
+.badge--created {
+    color: var(--success-color, #067647);
+}
+.badge--updated {
+    color: var(--warning-color, #b54708);
+}
+.badge--deleted {
+    color: var(--danger-color, #b42318);
+}
+
+/* Узкий экран: каждая строка превращается в карточку */
+@media (max-width: 600px) {
+    .action-log__table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    .action-log__table,
+    .action-log__table tbody,
+    .action-log__table tr,
+    .action-log__table td {
+        display: block;
+        width: 100%;
+    }
+
+    .action-log__table tr {
+        margin-bottom: 0.75rem;
+        border: 1px solid var(--border-color, #d0d5dd);
+        border-radius: var(--radius, 8px);
+    }
+
+    .action-log__table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        border-bottom: none;
+    }
+
+    .action-log__table td::before {
+        content: attr(data-label);
+        color: var(--text-muted, #475467);
+    }
+}

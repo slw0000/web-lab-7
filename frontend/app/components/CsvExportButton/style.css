@@ -1,0 +1,19 @@
+.csv-export {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--primary-color, #1d4ed8);
+    border-radius: var(--radius, 8px);
+    background: transparent;
+    color: var(--primary-color, #1d4ed8);
+    cursor: pointer;
+}
+
+.csv-export:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .csv-export {
+        width: 100%;
+    }
+}
