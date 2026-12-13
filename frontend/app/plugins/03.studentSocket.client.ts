@@ -7,6 +7,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const userStore = useUserStore();
     const events = new Subject<unknown>();
     const importUpdates = new Subject<string>();
+    const indexUpdates = new Subject<unknown>();
     const ready = new Subject<void>();
 
     const url = new URL('/ws', window.location.href);
@@ -48,6 +49,8 @@ export default defineNuxtPlugin((nuxtApp) => {
                         ready.next();
                     } else if (message.type === 'student.changed' && 'event' in message) {
                         events.next(message.event);
+                    } else if (message.type === 'rag-index.updated' && 'job' in message) {
+                        indexUpdates.next(message.job);
                     } else if (message.type === 'student-import.updated' && 'job' in message) {
                         const job = message.job;
                         if (
@@ -95,6 +98,7 @@ export default defineNuxtPlugin((nuxtApp) => {
         provide: {
             studentEvents$: events.asObservable(),
             studentSocketReady$: ready.asObservable(),
+            ragIndexUpdates$: indexUpdates.asObservable(),
             studentImportUpdates$: importUpdates.asObservable(),
         },
     };

@@ -60,6 +60,17 @@ mkdir -p backend/secrets
 ollama pull bge-m3
 ```
 
+Для стандартного набора поместить JSON-экспорт одного чата Telegram Desktop
+в `data/result.json`. Из корня проекта с Node.js 24 выполнить
+
+```bash
+npm --prefix node-backend run prepare:telegram
+```
+
+Команда создаёт или заменяет `data/telegram-threads.json`. Каталог `data`
+подключается к Node.js только для чтения. Подготовка файла и запуск
+контейнеров сами по себе индексацию не запускают.
+
 Во время индексации и поиска Ollama должна работать на хосте. Контейнер
 Node.js обращается к ней по адресу `http://host.docker.internal:11434`.
 Qdrant доступен внутри сети Compose по адресу `http://qdrant:6333`.
@@ -90,6 +101,62 @@ docker compose logs -f backend
 ```bash
 docker compose down
 ```
+
+## Индексация через HTTP
+
+При запущенном проекте используйте токен администратора в заголовке
+`Authorization: Bearer <accessToken>`. Базовый адрес — `http://localhost:2000/realtime/api/rag`.
+
+| Запрос | Результат |
+| --- | --- |
+| `POST /index` без тела и заголовка Content-Type | Поставить стандартный набор в очередь |
+| `POST /index` с Content-Type application/json | Передать содержимое result.json одного чата как тело запроса, до 100 МиБ |
+| `GET /index` | Поле ready показывает наличие опубликованного индекса |
+| `GET /index/{jobId}` | Состояние задания текущего администратора |
+
+Оба варианта POST возвращают 202 и снимок с jobId. Успешная публикация
+заменяет общий индекс. Загруженный JSON не перезаписывает стандартный файл.
+Одно задание выполняется, одно может ждать. При заполненной очереди сервер
+возвращает 429, при превышении лимита размера — 413. Ошибки разбора JSON
+приходят после 202 в состоянии failed.
+
+После авторизации на `/ws` владелец получает события вида
+
+```json
+{"type":"rag-index.updated","job":{"jobId":"...","status":"running","stage":"embedding","processed":32,"total":65,"error":null}}
+```
+
+Статусы — queued, running, completed, failed. После POST и переподключения
+запрашивайте снимок по ID, чтобы восстановить пропущенные события.
+Завершённые задания удаляются через 30 минут. Перезапуск Node.js очищает
+очередь и статусы. Для отсутствующего или чужого задания сервер вернёт 404.
+Готовность индекса в Qdrant можно проверить отдельно через GET /index.
+
+## Ручная индексация Telegram
+
+Ручной запуск обходит очередь Node.js. Не запускайте его параллельно с HTTP-индексацией.
+
+После подготовки файла и запуска Ollama выполните из корня проекта в zsh или bash
+
+```bash
+docker compose up -d qdrant
+docker compose run --rm --build --no-deps -T --name lab7-index node-backend node --input-type=module -e '
+import { indexThreads } from "./dist/services/indexing.js";
+const total = await indexThreads({ type: "default" }, ({stage, processed, total}) => {
+    if (stage === "embedding" || stage === "finalizing") {
+        console.log(processed + "/" + total);
+    }
+});
+console.log("Published", total);
+'
+```
+
+Дождитесь сообщения `Published`. До его появления ход работы можно смотреть
+из другого терминала командой `docker logs -f lab7-index`. После завершения
+одноразовый контейнер удалится. При повторном запуске приложения готовый
+индекс сохраняется в Qdrant. Каждый ручной запуск индексации создаёт новую
+коллекцию и после проверки переключает на неё alias `telegram_threads`.
+Предыдущая коллекция остаётся на диске.
 
 ---
 

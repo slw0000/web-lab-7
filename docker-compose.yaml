@@ -55,6 +55,9 @@ services:
       QDRANT_URL: http://qdrant:6333
       OLLAMA_URL: http://host.docker.internal:11434
       OLLAMA_EMBED_MODEL: bge-m3
+      TELEGRAM_THREADS_PATH: /app/data/telegram-threads.json
+    volumes:
+      - ./data:/app/data:ro
     depends_on:
       - qdrant
 

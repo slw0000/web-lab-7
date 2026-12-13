@@ -1,4 +1,4 @@
-import type { TelegramMessage } from "../types/TelegramHistory.js";
+import type { TelegramMessage, TelegramThread } from "../types/TelegramHistory.js";
 
 export function isMessageId(value: unknown): value is number {
     return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
@@ -17,5 +17,19 @@ export function isTelegramMessage(value: unknown): value is TelegramMessage {
         (typeof value.authorId === "string" || value.authorId === null) &&
         "replyToId" in value &&
         (isMessageId(value.replyToId) || value.replyToId === null)
+    );
+}
+
+export function isTelegramThread(value: unknown): value is TelegramThread {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        "rootId" in value && isMessageId(value.rootId) &&
+        "text" in value && typeof value.text === "string" && value.text.trim() !== "" &&
+        "sources" in value &&
+        Array.isArray(value.sources) &&
+        value.sources.length > 0 &&
+        value.sources.every(isTelegramMessage) &&
+        value.sources.some((message) => message.id === value.rootId)
     );
 }

@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
+import type { IndexingJob } from "../types/Indexing.js";
 import type { StudentImportSnapshot } from "../services/studentImport.js";
 import type { StudentEvent } from "../types/StudentEvent.js";
 import { getAdminSession, type AdminSocketSession } from "./auth.js";
@@ -48,6 +49,10 @@ export function attachWebSocket(server: Server) {
     return {
         publishStudentEvent(event: StudentEvent): void {
             send(JSON.stringify({ type: "student.changed", event }));
+        },
+
+        publishIndexUpdate(adminId: number, job: IndexingJob): void {
+            send(JSON.stringify({ type: "rag-index.updated", job }), adminId);
         },
 
         publishImportUpdate(adminId: number, job: StudentImportSnapshot): void {

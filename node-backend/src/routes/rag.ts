@@ -1,0 +1,69 @@
+import express, { type RequestHandler } from "express";
+import { getJavaAdminId } from "../clients/javaApi.js";
+import { getActiveCollection } from "../clients/qdrant.js";
+import { HttpError } from "../errors/HttpError.js";
+import {
+    checkIndexCapacity,
+    enqueueIndexing,
+    getIndexJob,
+} from "../queue/indexingQueue.js";
+import type { IndexingSource, PublishIndexUpdate } from "../types/Indexing.js";
+
+const readJson = express.raw({ type: "application/json", limit: "100mb", inflate: false });
+let receiving = 0;
+
+const readSource: RequestHandler = (req, res, next) => {
+    const hasBody = req.headers["transfer-encoding"] !== undefined ||
+        Number(req.headers["content-length"] ?? 0) > 0;
+    if (!hasBody && !req.get("Content-Type")) {
+        checkIndexCapacity(receiving);
+        next();
+        return;
+    }
+    if (!hasBody) throw new HttpError(400, "Пустой файл Telegram");
+    if (!req.is("application/json")) throw new HttpError(415, "Expected application/json");
+
+    // Учитываем и файлы, которые Express ещё читает в память.
+    checkIndexCapacity(receiving);
+    receiving++;
+    readJson(req, res, (error) => {
+        receiving--;
+        next(error);
+    });
+};
+
+export function createRagRouter(publish: PublishIndexUpdate) {
+    const router = express.Router();
+
+    router.use("/index", async (req, res, next) => {
+        res.set("Cache-Control", "no-store");
+        const authorization = req.get("Authorization");
+        if (!authorization) throw new HttpError(401, "Authorization required");
+        res.locals.ownerId = await getJavaAdminId(authorization);
+        next();
+    });
+
+    router.post("/index", readSource, (req, res) => {
+        let source: IndexingSource = { type: "default" };
+        if (req.get("Content-Type")) {
+            if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+                throw new HttpError(400, "Пустой файл Telegram");
+            }
+            source = { type: "upload", data: req.body };
+        }
+
+        const job = enqueueIndexing(res.locals.ownerId, source, publish);
+        res.status(202).json(job);
+    });
+
+    router.get("/index", async (_req, res) => {
+        const active = await getActiveCollection();
+        res.json({ ready: active !== null });
+    });
+
+    router.get("/index/:jobId", (req, res) => {
+        res.json(getIndexJob(req.params.jobId, res.locals.ownerId));
+    });
+
+    return router;
+}
