@@ -110,7 +110,7 @@ export async function commitStudentImport(
     throw new HttpError(502, "Invalid student import response from Java");
 }
 
-export async function getJavaAdminId(authorization: string): Promise<number> {
+export async function getJavaUser(authorization: string) {
     const user = await getJavaJson(
         "auth/me",
         authorization,
@@ -121,9 +121,9 @@ export async function getJavaAdminId(authorization: string): Promise<number> {
         typeof user !== "object" ||
         user === null ||
         !("role" in user) ||
-        user.role !== "ADMIN"
+        (user.role !== "ADMIN" && user.role !== "USER")
     ) {
-        throw new HttpError(403, "Admin access required");
+        throw new HttpError(403, "User access required");
     }
 
     if (
@@ -132,9 +132,15 @@ export async function getJavaAdminId(authorization: string): Promise<number> {
         !Number.isSafeInteger(user.id) ||
         user.id <= 0
     ) {
-        throw new HttpError(502, "Invalid admin ID from Java");
+        throw new HttpError(502, "Invalid user ID from Java");
     }
 
+    return { id: user.id, role: user.role };
+}
+
+export async function getJavaAdminId(authorization: string): Promise<number> {
+    const user = await getJavaUser(authorization);
+    if (user.role !== "ADMIN") throw new HttpError(403, "Admin access required");
     return user.id;
 }
 

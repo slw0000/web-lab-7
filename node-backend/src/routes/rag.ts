@@ -1,5 +1,5 @@
 import express, { type RequestHandler } from "express";
-import { getJavaAdminId } from "../clients/javaApi.js";
+import { getJavaAdminId, getJavaUser } from "../clients/javaApi.js";
 import { getActiveCollection } from "../clients/qdrant.js";
 import { HttpError } from "../errors/HttpError.js";
 import {
@@ -7,6 +7,8 @@ import {
     enqueueIndexing,
     getIndexJob,
 } from "../queue/indexingQueue.js";
+import { answerQuestion } from "../services/answer.js";
+import { readQuestion } from "../validation/rag.js";
 import type { IndexingSource, PublishIndexUpdate } from "../types/Indexing.js";
 
 const readJson = express.raw({ type: "application/json", limit: "100mb", inflate: false });
@@ -63,6 +65,28 @@ export function createRagRouter(publish: PublishIndexUpdate) {
 
     router.get("/index/:jobId", (req, res) => {
         res.json(getIndexJob(req.params.jobId, res.locals.ownerId));
+    });
+
+    router.post("/ask", express.json(), async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const authorization = req.get("Authorization");
+        if (!authorization) throw new HttpError(401, "Authorization required");
+        await getJavaUser(authorization);
+
+        if (!req.is("application/json")) throw new HttpError(415, "Expected application/json");
+        const question = readQuestion(req.body);
+        const controller = new AbortController();
+        const onClose = () => controller.abort();
+        if (res.destroyed) return;
+        res.once("close", onClose);
+        try {
+            const answer = await answerQuestion(question, controller.signal);
+            if (!res.destroyed) res.json(answer);
+        } catch (error) {
+            if (!controller.signal.aborted) throw error;
+        } finally {
+            res.off("close", onClose);
+        }
     });
 
     return router;

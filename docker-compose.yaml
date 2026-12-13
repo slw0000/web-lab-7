@@ -50,6 +50,9 @@ services:
 
   node-backend:
     build: ./node-backend
+    env_file:
+      - path: ./node-backend/.env
+        required: false
     environment:
       JAVA_API_BASE_URL: http://backend:8080/api/
       QDRANT_URL: http://qdrant:6333
