@@ -43,10 +43,20 @@ services:
     depends_on:
       - backend
 
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    volumes:
+      - qdrant-data:/qdrant/storage
+
   node-backend:
     build: ./node-backend
     environment:
       JAVA_API_BASE_URL: http://backend:8080/api/
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_EMBED_MODEL: bge-m3
+    depends_on:
+      - qdrant
 
   nginx:
     image: nginx:stable-alpine
@@ -62,3 +72,4 @@ services:
 volumes:
   postgres-data:
   maven-cache:
+  qdrant-data:

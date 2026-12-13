@@ -52,7 +52,23 @@ mkdir -p backend/secrets
 
 В поле `k` вставить значение `JWT_SECRET_BASE64URL` из `backend/.env`.
 
-3. Собрать и запустить frontend, backend и БД:
+3. Подготовить локальную модель для RAG
+
+На macOS запустить Ollama и один раз скачать модель эмбеддингов.
+
+```bash
+ollama pull bge-m3
+```
+
+Во время индексации и поиска Ollama должна работать на хосте. Контейнер
+Node.js обращается к ней по адресу `http://host.docker.internal:11434`.
+Qdrant доступен внутри сети Compose по адресу `http://qdrant:6333`.
+Индекс хранится в томе `qdrant-data` и сохраняется после `docker compose down`.
+
+Для отдельного запуска Qdrant и Node.js без остальных компонентов проекта
+достаточно выполнить `docker compose up -d --build node-backend`.
+
+4. Собрать и запустить все сервисы
 
 ```bash
 docker compose up --build
