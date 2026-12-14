@@ -1,6 +1,6 @@
 import express, { type RequestHandler } from "express";
 import { getJavaAdminId, getJavaUser } from "../clients/javaApi.js";
-import { getActiveCollection } from "../clients/qdrant.js";
+import { getActiveIndex } from "../clients/qdrant.js";
 import { HttpError } from "../errors/HttpError.js";
 import {
     checkIndexCapacity,
@@ -59,7 +59,7 @@ export function createRagRouter(publish: PublishIndexUpdate) {
     });
 
     router.get("/index", async (_req, res) => {
-        const active = await getActiveCollection();
+        const active = await getActiveIndex();
         res.json({ ready: active !== null });
     });
 

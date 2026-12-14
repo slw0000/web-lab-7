@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { getEmbeddings } from "../clients/ollama.js";
+import { getEmbeddings } from "../clients/llama.js";
 import {
     createThreadCollection,
     publishThreadCollection,
@@ -53,7 +53,7 @@ export async function indexThreads(
     if (total === 0) throw new Error("Нет сообщений для индексации");
 
     signal?.throwIfAborted();
-    const collection = await createThreadCollection();
+    const collection = await createThreadCollection(threads);
     let processed = 0;
 
     while (processed < total) {
@@ -72,6 +72,6 @@ export async function indexThreads(
     signal?.throwIfAborted();
     onProgress({ stage: "finalizing", processed, total });
     signal?.throwIfAborted();
-    await publishThreadCollection(collection, total);
+    await publishThreadCollection(collection.name, total);
     return processed;
 }

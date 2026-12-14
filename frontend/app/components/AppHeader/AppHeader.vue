@@ -54,6 +54,7 @@ async function submitLogout(): Promise<void> {
 
             <nav class="user-menu-actions" aria-label="Меню пользователя">
                 <NuxtLink to="/profile" class="buttons"> Мой профиль </NuxtLink>
+                <NuxtLink to="/rag" class="buttons">Поиск по чату</NuxtLink>
                 <NuxtLink v-if="userStore.isAdmin" to="/admin/journal" class="buttons"
                     >Журнал действий</NuxtLink
                 >

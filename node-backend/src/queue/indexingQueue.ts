@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
-import PQueue from "p-queue";
+import { concatMap, Subject } from "rxjs";
 import { HttpError } from "../errors/HttpError.js";
 import { indexThreads } from "../services/indexing.js";
 import type {
@@ -9,13 +9,21 @@ import type {
     PublishIndexUpdate,
 } from "../types/Indexing.js";
 
-const queue = new PQueue({ concurrency: 1 });
+type IndexingTask = {
+    ownerId: number;
+    job: IndexingJob;
+    source: IndexingSource;
+    publish: PublishIndexUpdate;
+};
+
+const queue = new Subject<IndexingTask>();
+let pendingJobs = 0;
 const jobs = new Map<string, { ownerId: number; job: IndexingJob }>();
 const jobTtl = 30 * 60 * 1000;
 const maxJobs = 2;
 
 export function checkIndexCapacity(receiving = 0): void {
-    if (queue.pending + queue.size + receiving >= maxJobs) {
+    if (pendingJobs + receiving >= maxJobs) {
         throw new HttpError(429, "Очередь индексации заполнена");
     }
 }
@@ -52,24 +60,35 @@ function indexingError(job: IndexingJob, error: unknown): string {
     return "Не удалось сохранить или опубликовать индекс";
 }
 
-async function runIndexing(
-    ownerId: number,
-    job: IndexingJob,
-    source: IndexingSource,
-    publish: PublishIndexUpdate,
-): Promise<void> {
-    // Отдаём HTTP-ответ до синхронного разбора загруженного JSON.
-    await setImmediate();
-    const total = await indexThreads(source, (progress) => {
-        updateJob(ownerId, { ...job, ...progress, status: "running" }, publish);
-    });
-    updateJob(ownerId, {
-        ...job,
-        status: "completed",
-        processed: total,
-        total,
-    }, publish);
+async function runIndexing({ ownerId, job, source, publish }: IndexingTask): Promise<void> {
+    try {
+        // Отдаём HTTP-ответ до синхронного разбора загруженного JSON.
+        await setImmediate();
+        const total = await indexThreads(source, (progress) => {
+            updateJob(ownerId, { ...job, ...progress, status: "running" }, publish);
+        });
+        updateJob(ownerId, {
+            ...job,
+            status: "completed",
+            processed: total,
+            total,
+        }, publish);
+    } catch (error) {
+        // Обрабатываем ошибку внутри задания, чтобы поток продолжил работу.
+        const last = getIndexJob(job.jobId, ownerId);
+        console.error("Indexing failed", job.jobId, last.stage, error);
+        updateJob(ownerId, {
+            ...last,
+            status: "failed",
+            error: indexingError(last, error),
+        }, publish);
+    } finally {
+        pendingJobs--;
+        expireJob(job.jobId);
+    }
 }
+
+queue.pipe(concatMap(runIndexing)).subscribe();
 
 export function enqueueIndexing(
     ownerId: number,
@@ -85,19 +104,8 @@ export function enqueueIndexing(
         total: 0,
         error: null,
     };
+    pendingJobs++;
     updateJob(ownerId, job, publish);
-
-    void queue.add(() => runIndexing(ownerId, job, source, publish))
-        .catch((error: unknown) => {
-            const last = getIndexJob(job.jobId, ownerId);
-            console.error("Indexing failed", job.jobId, last.stage, error);
-            updateJob(ownerId, {
-                ...last,
-                status: "failed",
-                error: indexingError(last, error),
-            }, publish);
-        })
-        .finally(() => expireJob(job.jobId));
-
+    queue.next({ ownerId, job, source, publish });
     return job;
 }

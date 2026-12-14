@@ -56,8 +56,8 @@ services:
     environment:
       JAVA_API_BASE_URL: http://backend:8080/api/
       QDRANT_URL: http://qdrant:6333
-      OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_EMBED_MODEL: bge-m3
+      LLAMA_EMBED_URL: http://host.docker.internal:8081
+      LLAMA_RERANK_URL: http://host.docker.internal:8082
       TELEGRAM_THREADS_PATH: /app/data/telegram-threads.json
     volumes:
       - ./data:/app/data:ro
