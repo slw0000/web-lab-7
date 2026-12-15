@@ -9,9 +9,12 @@ definePageMeta({ middleware: ['auth'] });
 const userStore = useUserStore();
 const { $api } = useNuxtApp();
 const controller = new AbortController();
+const maxQuestionLength = 1000;
 const examples = ['Кто продаёт холодильник?', 'Сколько стоит микроволновка?'];
 const input = ref<HTMLTextAreaElement | null>(null);
 const question = ref('');
+const questionLength = computed(() => Array.from(question.value.trim()).length);
+const canAsk = computed(() => !pending.value && questionLength.value > 0 && questionLength.value <= maxQuestionLength);
 const submitted = ref('');
 const result = ref<AnswerResult | null>(null);
 const pending = ref(false);
@@ -22,22 +25,30 @@ function useExample(example: string) {
     input.value?.focus();
 }
 
+function resetAnswer() {
+    submitted.value = '';
+    result.value = null;
+    error.value = '';
+}
+
 async function ask() {
+    if (!canAsk.value) return;
     const text = question.value.trim();
-    if (!text || pending.value) return;
 
     submitted.value = text;
     pending.value = true;
     result.value = null;
     error.value = '';
     try {
-        result.value = await $api<AnswerResult>('/rag/ask', {
+        const answer = await $api<AnswerResult>('/rag/ask', {
             baseURL: '/realtime/api',
             method: 'POST',
             body: { question: text },
             signal: controller.signal,
         });
+        if (submitted.value === text) result.value = answer;
     } catch (reason) {
+        if (submitted.value !== text) return;
         error.value = reason instanceof Error ? reason.message : 'Не удалось получить ответ';
     } finally {
         pending.value = false;
@@ -60,10 +71,11 @@ onScopeDispose(() => controller.abort());
                     rows="2"
                     placeholder="Задайте вопрос по переписке"
                     :readonly="pending"
-                    aria-describedby="privacy"
+                    :aria-invalid="questionLength > maxQuestionLength"
+                    aria-describedby="question-length privacy"
                     @keydown.enter.exact.prevent="ask"
                 ></textarea>
-                <button class="buttons" :disabled="pending || !question.trim()">
+                <button class="buttons" :disabled="!canAsk">
                     <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"
                          fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="10" cy="10" r="7" />
@@ -71,6 +83,12 @@ onScopeDispose(() => controller.abort());
                     </svg>
                     {{ pending ? 'Ищем…' : 'Спросить' }}
                 </button>
+            </div>
+            <div id="question-length">
+                <span v-if="questionLength > maxQuestionLength" class="error" role="alert">
+                    Сократите вопрос до {{ maxQuestionLength }} символов. Сейчас {{ questionLength }}.
+                </span>
+                <span v-else>{{ questionLength }} / {{ maxQuestionLength }}</span>
             </div>
             <div v-if="!result && !pending" class="examples">
                 <button v-for="example in examples" :key="example" type="button"
@@ -83,7 +101,7 @@ onScopeDispose(() => controller.abort());
             <p v-else-if="error" class="error" role="alert">{{ error }}</p>
             <RagAnswer v-else-if="result" :result="result" :question="submitted" />
         </div>
-        <RagIndexPanel v-if="userStore.isAdmin" />
+        <RagIndexPanel v-if="userStore.isAdmin" @cleared="resetAnswer" />
     </div>
 </template>
 

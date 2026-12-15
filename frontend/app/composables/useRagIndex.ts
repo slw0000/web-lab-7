@@ -26,8 +26,9 @@ export function useRagIndex() {
     const job = ref<IndexingJob | null>(null);
     const activeId = ref<string | null>(null);
     const starting = ref(false);
+    const clearing = ref(false);
     const error = ref('');
-    const busy = computed(() => starting.value || activeId.value !== null);
+    const busy = computed(() => clearing.value || starting.value || activeId.value !== null);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let checkNumber = 0;
 
@@ -82,6 +83,26 @@ export function useRagIndex() {
         }
     }
 
+    async function clearIndex() {
+        if (busy.value || !ready.value) return false;
+        clearing.value = true;
+        error.value = '';
+        try {
+            await app.$api(path, { ...options, method: 'DELETE' });
+            checkNumber++;
+            ready.value = false;
+            job.value = null;
+            sessionStorage.removeItem(key);
+            return true;
+        } catch (reason) {
+            error.value = reason instanceof Error ? reason.message : 'Не удалось удалить индекс';
+            void checkIndex();
+            return false;
+        } finally {
+            clearing.value = false;
+        }
+    }
+
     async function start(file: File | null) {
         if (busy.value) return;
         starting.value = true;
@@ -128,5 +149,5 @@ export function useRagIndex() {
         subscriptions.unsubscribe();
     });
 
-    return { ready, job, starting, busy, error, start };
+    return { ready, job, starting, clearing, busy, error, start, clearIndex };
 }

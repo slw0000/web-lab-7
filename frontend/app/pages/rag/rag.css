@@ -69,6 +69,12 @@ textarea:focus {
     text-decoration: underline;
 }
 
+#question-length {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+}
+
 #privacy {
     color: var(--muted);
     font-size: 0.875rem;

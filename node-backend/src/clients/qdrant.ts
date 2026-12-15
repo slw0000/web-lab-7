@@ -1,3 +1,4 @@
+import { locks } from "node:worker_threads";
 import { randomUUID } from "node:crypto";
 import {
     QdrantClient,
@@ -40,7 +41,53 @@ async function getActiveCollection(): Promise<string | null> {
     return active?.collection_name ?? null;
 }
 
-export async function getActiveIndex(): Promise<ThreadCollection | null> {
+function isThreadCollection(name: string): boolean {
+    const prefix = alias + "_";
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    return name.startsWith(prefix) && uuid.test(name.slice(prefix.length));
+}
+
+async function deleteCollection(name: string): Promise<void> {
+    const deleted = await request(client.deleteCollection(name));
+    if (!deleted) throw new HttpError(502, "Не удалось удалить индекс");
+}
+
+async function removeUnused(name: string): Promise<void> {
+    if (!isThreadCollection(name)) return;
+    try {
+        const { aliases } = await request(client.getCollectionAliases(name));
+        if (aliases.length === 0) await deleteCollection(name);
+    } catch (error) {
+        // Новый индекс уже опубликован. Повторим очистку при следующем запуске.
+        console.warn("Could not remove unused collection", name, error);
+    }
+}
+
+export async function cleanupThreadCollections(): Promise<void> {
+    const { collections } = await request(client.getCollections());
+    for (const { name } of collections) {
+        await removeUnused(name);
+    }
+}
+
+export async function clearIndex(): Promise<void> {
+    await locks.request(alias, async () => {
+        const active = await getActiveCollection();
+        if (!active) return;
+        const { aliases } = await request(client.getCollectionAliases(active));
+        if (!isThreadCollection(active) || aliases.length !== 1 || aliases[0].alias_name !== alias) {
+            throw new HttpError(409, "Нельзя удалить стороннюю или общую коллекцию");
+        }
+        await deleteCollection(active);
+    });
+}
+
+// Поиски могут идти параллельно. Удаление ждёт, пока Qdrant вернёт результаты.
+export function getActiveIndex() {
+    return locks.request(alias, { mode: "shared" }, readActiveIndex);
+}
+
+async function readActiveIndex(): Promise<ThreadCollection | null> {
     const name = await getActiveCollection();
     if (!name) return null;
 
@@ -110,6 +157,10 @@ export async function publishThreadCollection(
         throw new Error("Cannot publish an empty or incomplete index");
     }
 
+    await locks.request(alias, () => switchCollection(collection));
+}
+
+async function switchCollection(collection: string): Promise<void> {
     const active = await getActiveCollection();
     if (active === collection) return;
 
@@ -123,14 +174,19 @@ export async function publishThreadCollection(
 
     const updated = await request(client.updateCollectionAliases({ actions }));
     if (!updated) throw new HttpError(502, "Could not publish index");
+    if (active) await removeUnused(active);
 }
 
-export async function searchThreads(
+export function searchThreads(question: string, vector: number[], limit: number) {
+    return locks.request(alias, { mode: "shared" }, () => queryThreads(question, vector, limit));
+}
+
+async function queryThreads(
     question: string,
     vector: number[],
     limit: number,
 ): Promise<TelegramSearchResult[]> {
-    const collection = await getActiveIndex();
+    const collection = await readActiveIndex();
     if (!collection) throw new HttpError(503, "Требуется индексация чата");
 
     // Читаем обе выдачи из одной версии индекса, даже если alias переключится.

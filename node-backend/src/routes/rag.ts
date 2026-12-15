@@ -1,11 +1,12 @@
 import express, { type RequestHandler } from "express";
 import { getJavaAdminId, getJavaUser } from "../clients/javaApi.js";
-import { getActiveIndex } from "../clients/qdrant.js";
+import { clearIndex, getActiveIndex } from "../clients/qdrant.js";
 import { HttpError } from "../errors/HttpError.js";
 import {
     checkIndexCapacity,
     enqueueIndexing,
     getIndexJob,
+    hasIndexingJobs,
 } from "../queue/indexingQueue.js";
 import { answerQuestion } from "../services/answer.js";
 import { readQuestion } from "../validation/rag.js";
@@ -13,8 +14,10 @@ import type { IndexingSource, PublishIndexUpdate } from "../types/Indexing.js";
 
 const readJson = express.raw({ type: "application/json", limit: "100mb", inflate: false });
 let receiving = 0;
+let clearing = false;
 
 const readSource: RequestHandler = (req, res, next) => {
+    if (clearing) throw new HttpError(409, "Идёт удаление индекса");
     const hasBody = req.headers["transfer-encoding"] !== undefined ||
         Number(req.headers["content-length"] ?? 0) > 0;
     if (!hasBody && !req.get("Content-Type")) {
@@ -56,6 +59,19 @@ export function createRagRouter(publish: PublishIndexUpdate) {
 
         const job = enqueueIndexing(res.locals.ownerId, source, publish);
         res.status(202).json(job);
+    });
+
+    router.delete("/index", async (_req, res) => {
+        if (clearing || receiving > 0 || hasIndexingJobs()) {
+            throw new HttpError(409, "Дождитесь завершения индексации или удаления");
+        }
+        clearing = true;
+        try {
+            await clearIndex();
+            res.sendStatus(204);
+        } finally {
+            clearing = false;
+        }
     });
 
     router.get("/index", async (_req, res) => {

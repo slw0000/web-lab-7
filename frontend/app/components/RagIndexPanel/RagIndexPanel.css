@@ -62,6 +62,10 @@ input, progress {
     margin: 1rem 0;
 }
 
+.buttons + .buttons {
+    margin-left: 0.5rem;
+}
+
 [role="alert"] {
     color: #ac2525;
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { IndexingStage } from '~/types/rag';
 
-const { ready, job, starting, busy, error, start } = useRagIndex();
+const emit = defineEmits<{ cleared: [] }>();
+const { ready, job, starting, clearing, busy, error, start, clearIndex } = useRagIndex();
 const custom = ref(false);
 const file = ref<File | null>(null);
 const fileError = ref('');
@@ -13,6 +14,7 @@ const stages: Record<IndexingStage, string> = {
 };
 
 const progress = computed(() => {
+    if (clearing.value) return '';
     if (starting.value) return 'Отправляем задание…';
     if (!job.value) return busy.value ? 'Получаем состояние задания…' : '';
     switch (job.value.status) {
@@ -22,6 +24,11 @@ const progress = computed(() => {
         case 'failed': return 'Ошибка индексации';
     }
 });
+
+async function confirmClear() {
+    if (!window.confirm('Удалить индекс чата для всех пользователей? Поиск будет недоступен до новой индексации. Исходный JSON сохранится.')) return;
+    if (await clearIndex()) emit('cleared');
+}
 
 function selectFile(event: Event) {
     const selected = (event.target as HTMLInputElement).files?.[0];
@@ -61,6 +68,10 @@ function selectFile(event: Event) {
                     <p v-if="custom && fileError" role="alert">{{ fileError }}</p>
                     <button class="buttons" :disabled="busy || (custom && !file)">
                         Запустить индексацию
+                    </button>
+                    <button v-if="ready" type="button" class="buttons delete-button"
+                            :disabled="busy" @click="confirmClear">
+                        {{ clearing ? 'Удаляем…' : 'Удалить индекс' }}
                     </button>
                 </fieldset>
             </form>

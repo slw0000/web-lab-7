@@ -22,6 +22,10 @@ const jobs = new Map<string, { ownerId: number; job: IndexingJob }>();
 const jobTtl = 30 * 60 * 1000;
 const maxJobs = 2;
 
+export function hasIndexingJobs(): boolean {
+    return pendingJobs > 0;
+}
+
 export function checkIndexCapacity(receiving = 0): void {
     if (pendingJobs + receiving >= maxJobs) {
         throw new HttpError(429, "Очередь индексации заполнена");
