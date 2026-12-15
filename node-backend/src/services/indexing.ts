@@ -11,7 +11,8 @@ import { isTelegramThread } from "../validation/telegram.js";
 import { prepareTelegramThreads } from "./telegram.js";
 
 const batchSize = 32;
-const defaultFile = process.env.TELEGRAM_THREADS_PATH ??
+const defaultFile =
+    process.env.TELEGRAM_THREADS_PATH ??
     new URL("../../../data/telegram-threads.json", import.meta.url);
 
 function parseJson(text: string): unknown {
@@ -22,9 +23,7 @@ function parseJson(text: string): unknown {
     }
 }
 
-export async function readThreads(
-    source: IndexingSource,
-): Promise<TelegramThread[]> {
+async function readThreads(source: IndexingSource): Promise<TelegramThread[]> {
     if (source.type === "upload") {
         const json = parseJson(source.data.toString("utf8"));
         return prepareTelegramThreads(json);
@@ -44,34 +43,27 @@ export async function readThreads(
 export async function indexThreads(
     source: IndexingSource,
     onProgress: (progress: IndexingProgress) => void,
-    signal?: AbortSignal,
 ): Promise<number> {
-    signal?.throwIfAborted();
     onProgress({ stage: "reading", processed: 0, total: 0 });
     const threads = await readThreads(source);
     const total = threads.length;
     if (total === 0) throw new Error("Нет сообщений для индексации");
 
-    signal?.throwIfAborted();
     const collection = await createThreadCollection(threads);
     let processed = 0;
 
     while (processed < total) {
-        signal?.throwIfAborted();
         const batch = threads.slice(processed, processed + batchSize);
         onProgress({ stage: "embedding", processed, total });
         const texts = batch.map((thread) => thread.text);
-        const embeddings = await getEmbeddings(texts, signal);
+        const embeddings = await getEmbeddings(texts);
 
-        signal?.throwIfAborted();
         onProgress({ stage: "saving", processed, total });
         await saveThreads(collection, batch, embeddings);
         processed += batch.length;
     }
 
-    signal?.throwIfAborted();
     onProgress({ stage: "finalizing", processed, total });
-    signal?.throwIfAborted();
     await publishThreadCollection(collection.name, total);
     return processed;
 }

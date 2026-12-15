@@ -40,7 +40,11 @@ export function getIndexJob(jobId: string, ownerId: number): IndexingJob {
     return entry.job;
 }
 
-function updateJob(ownerId: number, job: IndexingJob, publish: PublishIndexUpdate) {
+function updateJob(
+    ownerId: number,
+    job: IndexingJob,
+    publish: PublishIndexUpdate,
+) {
     jobs.set(job.jobId, { ownerId, job });
     try {
         publish(ownerId, job);
@@ -55,7 +59,11 @@ function expireJob(jobId: string): void {
 
 function indexingError(job: IndexingJob, error: unknown): string {
     if (job.stage === "reading") {
-        if (error instanceof Error && error.constructor === Error && !("code" in error)) {
+        if (
+            error instanceof Error &&
+            error.constructor === Error &&
+            !("code" in error)
+        ) {
             return error.message;
         }
         return "Не удалось прочитать данные Telegram";
@@ -64,28 +72,43 @@ function indexingError(job: IndexingJob, error: unknown): string {
     return "Не удалось сохранить или опубликовать индекс";
 }
 
-async function runIndexing({ ownerId, job, source, publish }: IndexingTask): Promise<void> {
+async function runIndexing({
+    ownerId,
+    job,
+    source,
+    publish,
+}: IndexingTask): Promise<void> {
     try {
-        // Отдаём HTTP-ответ до синхронного разбора загруженного JSON.
         await setImmediate();
         const total = await indexThreads(source, (progress) => {
-            updateJob(ownerId, { ...job, ...progress, status: "running" }, publish);
+            updateJob(
+                ownerId,
+                { ...job, ...progress, status: "running" },
+                publish,
+            );
         });
-        updateJob(ownerId, {
-            ...job,
-            status: "completed",
-            processed: total,
-            total,
-        }, publish);
+        updateJob(
+            ownerId,
+            {
+                ...job,
+                status: "completed",
+                processed: total,
+                total,
+            },
+            publish,
+        );
     } catch (error) {
-        // Обрабатываем ошибку внутри задания, чтобы поток продолжил работу.
         const last = getIndexJob(job.jobId, ownerId);
         console.error("Indexing failed", job.jobId, last.stage, error);
-        updateJob(ownerId, {
-            ...last,
-            status: "failed",
-            error: indexingError(last, error),
-        }, publish);
+        updateJob(
+            ownerId,
+            {
+                ...last,
+                status: "failed",
+                error: indexingError(last, error),
+            },
+            publish,
+        );
     } finally {
         pendingJobs--;
         expireJob(job.jobId);

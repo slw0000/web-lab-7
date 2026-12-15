@@ -23,7 +23,8 @@ summary span {
     content: '● ';
 }
 
-p, small {
+p,
+small {
     display: block;
     margin: 0 0 1rem;
     color: var(--muted);
@@ -47,11 +48,14 @@ label {
     cursor: pointer;
 }
 
-input, progress {
+input,
+progress {
     accent-color: var(--color-button-default);
 }
 
-.upload, input[type="file"], progress {
+.upload,
+input[type='file'],
+progress {
     display: block;
     margin: 0.75rem 0;
     width: 100%;
@@ -66,7 +70,7 @@ input, progress {
     margin-left: 0.5rem;
 }
 
-[role="alert"] {
+[role='alert'] {
     color: #ac2525;
 }
 

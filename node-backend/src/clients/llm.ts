@@ -27,7 +27,10 @@ function parseAnswer(result: unknown): RagAnswer {
     }
 
     const choice = result.choices[0];
-    if (choice?.finish_reason !== "stop" || typeof choice.message?.content !== "string") {
+    if (
+        choice?.finish_reason !== "stop" ||
+        typeof choice.message?.content !== "string"
+    ) {
         throw new HttpError(502, "Incomplete response from Groq");
     }
 
@@ -88,7 +91,8 @@ export async function getLlmAnswer(
         if (error instanceof HttpError) throw error;
         signal?.throwIfAborted();
         if (timeout.aborted) throw new HttpError(504, "Groq request timed out");
-        if (error instanceof SyntaxError) throw new HttpError(502, "Invalid JSON from Groq");
+        if (error instanceof SyntaxError)
+            throw new HttpError(502, "Invalid JSON from Groq");
         throw new HttpError(502, "Groq API unavailable");
     }
 }

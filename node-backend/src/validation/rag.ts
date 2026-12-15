@@ -38,7 +38,10 @@ export function readQuestion(body: unknown): string {
     const question = body.question.trim();
     if (!question) throw new HttpError(400, "Введите вопрос");
     if (Array.from(question).length > maxQuestionLength) {
-        throw new HttpError(400, `Сократите вопрос до ${maxQuestionLength} символов`);
+        throw new HttpError(
+            400,
+            `Сократите вопрос до ${maxQuestionLength} символов`,
+        );
     }
     return question;
 }

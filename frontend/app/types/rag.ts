@@ -1,6 +1,6 @@
 export type AnswerStatus = 'complete' | 'partial' | 'not_found';
 
-export type AnswerSource = {
+type AnswerSource = {
     id: number;
     author: string | null;
     date: string;
@@ -13,7 +13,7 @@ export type AnswerResult = {
     sources: AnswerSource[];
 };
 
-export type IndexingStatus = 'queued' | 'running' | 'completed' | 'failed';
+type IndexingStatus = 'queued' | 'running' | 'completed' | 'failed';
 export type IndexingStage = 'reading' | 'embedding' | 'saving' | 'finalizing';
 
 export type IndexingJob = {

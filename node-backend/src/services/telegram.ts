@@ -1,5 +1,8 @@
 import { isMessageId } from "../validation/telegram.ts";
-import type { TelegramMessage, TelegramThread } from "../types/TelegramHistory.js";
+import type {
+    TelegramMessage,
+    TelegramThread,
+} from "../types/TelegramHistory.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -9,15 +12,20 @@ function readText(value: unknown): string {
     if (typeof value === "string") return value.trim();
     if (!Array.isArray(value)) throw new Error("Некорректное поле text");
 
-    return value.map((part: unknown) => {
-        if (typeof part === "string") return part;
-        if (isRecord(part) && typeof part.text === "string") return part.text;
-        throw new Error("Некорректный фрагмент поля text");
-    }).join("").trim();
+    return value
+        .map((part: unknown) => {
+            if (typeof part === "string") return part;
+            if (isRecord(part) && typeof part.text === "string")
+                return part.text;
+            throw new Error("Некорректный фрагмент поля text");
+        })
+        .join("")
+        .trim();
 }
 
 function readMessage(value: unknown): TelegramMessage | null {
-    if (!isRecord(value)) throw new Error("Некорректная запись в массиве messages");
+    if (!isRecord(value))
+        throw new Error("Некорректная запись в массиве messages");
     if (value.type !== "message") return null;
 
     const { id, date_unixtime, reply_to_message_id, from, from_id } = value;
@@ -30,7 +38,11 @@ function readMessage(value: unknown): TelegramMessage | null {
     }
 
     const date = new Date(Number(date_unixtime) * 1000);
-    if (typeof date_unixtime !== "string" || !/^\d+$/.test(date_unixtime) || Number.isNaN(date.getTime())) {
+    if (
+        typeof date_unixtime !== "string" ||
+        !/^\d+$/.test(date_unixtime) ||
+        Number.isNaN(date.getTime())
+    ) {
         throw new Error(`Некорректная дата сообщения ${id}`);
     }
 
@@ -65,7 +77,10 @@ function findThreadRoot(
         }
         path.add(current.id);
 
-        const parent = current.replyToId === null ? undefined : messagesById.get(current.replyToId);
+        const parent =
+            current.replyToId === null
+                ? undefined
+                : messagesById.get(current.replyToId);
         if (!parent) {
             rootId = current.id;
             break;
@@ -81,7 +96,9 @@ function findThreadRoot(
 
 export function prepareTelegramThreads(json: unknown): TelegramThread[] {
     if (!isRecord(json) || !Array.isArray(json.messages)) {
-        throw new Error("Ожидался JSON-экспорт одного чата Telegram с массивом messages");
+        throw new Error(
+            "Ожидался JSON-экспорт одного чата Telegram с массивом messages",
+        );
     }
 
     const messagesById = new Map<number, TelegramMessage>();
@@ -89,7 +106,9 @@ export function prepareTelegramThreads(json: unknown): TelegramThread[] {
         const message = readMessage(value);
         if (!message) continue;
         if (messagesById.has(message.id)) {
-            throw new Error(`Повторяющийся идентификатор сообщения ${message.id}`);
+            throw new Error(
+                `Повторяющийся идентификатор сообщения ${message.id}`,
+            );
         }
         messagesById.set(message.id, message);
     }

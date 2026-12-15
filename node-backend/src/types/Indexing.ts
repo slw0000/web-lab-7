@@ -1,8 +1,7 @@
 export type IndexingSource =
-    | { type: "default" }
-    | { type: "upload"; data: Buffer };
+    { type: "default" } | { type: "upload"; data: Buffer };
 
-export type IndexingStage = "reading" | "embedding" | "saving" | "finalizing";
+type IndexingStage = "reading" | "embedding" | "saving" | "finalizing";
 
 export type IndexingProgress = {
     stage: IndexingStage;
@@ -10,7 +9,7 @@ export type IndexingProgress = {
     total: number;
 };
 
-export type IndexingStatus = "queued" | "running" | "completed" | "failed";
+type IndexingStatus = "queued" | "running" | "completed" | "failed";
 
 export type IndexingJob = {
     jobId: string;

@@ -13,7 +13,6 @@ Judge relevance. Answer only "yes" or "no".<|im_end|>
 
 `;
 
-// models.sh проверяет SHA-256 файла до изменения метаданных.
 const file = await open(process.argv[2], "r+");
 try {
     const header = Buffer.alloc(4096);
@@ -25,13 +24,15 @@ try {
         throw new Error("Missing GGUF rerank template");
     }
 
-    // GGUF хранит длину строки в байтах. Сохраняем её и смещения всех тензоров.
     const length = Number(header.readBigUInt64LE(typeOffset + 4));
     const padding = length - Buffer.byteLength(template);
     if (padding < 0 || length > header.length - typeOffset - 12) {
         throw new Error("Unexpected GGUF template length");
     }
-    const prompt = template.replace("\n<Query>", " ".repeat(padding) + "\n<Query>");
+    const prompt = template.replace(
+        "\n<Query>",
+        " ".repeat(padding) + "\n<Query>",
+    );
     await file.write(prompt, typeOffset + 12, "utf8");
 } finally {
     await file.close();

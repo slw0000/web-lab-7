@@ -6,7 +6,7 @@ import {
     type Schemas,
 } from "@qdrant/js-client-rest";
 import { HttpError } from "../errors/HttpError.js";
-import type { TelegramSearchResult, TelegramThread } from "../types/TelegramHistory.js";
+import type { TelegramThread } from "../types/TelegramHistory.js";
 import { isTelegramThread } from "../validation/telegram.js";
 import { embeddingSize } from "./llama.js";
 
@@ -29,7 +29,9 @@ async function request<T>(operation: Promise<T>): Promise<T> {
         return await operation;
     } catch (error) {
         if (error instanceof QdrantClientTimeoutError) {
-            throw new HttpError(504, "Qdrant request timed out", { cause: error });
+            throw new HttpError(504, "Qdrant request timed out", {
+                cause: error,
+            });
         }
         throw new HttpError(502, "Qdrant request failed", { cause: error });
     }
@@ -43,7 +45,8 @@ async function getActiveCollection(): Promise<string | null> {
 
 function isThreadCollection(name: string): boolean {
     const prefix = alias + "_";
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const uuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
     return name.startsWith(prefix) && uuid.test(name.slice(prefix.length));
 }
 
@@ -58,7 +61,6 @@ async function removeUnused(name: string): Promise<void> {
         const { aliases } = await request(client.getCollectionAliases(name));
         if (aliases.length === 0) await deleteCollection(name);
     } catch (error) {
-        // Новый индекс уже опубликован. Повторим очистку при следующем запуске.
         console.warn("Could not remove unused collection", name, error);
     }
 }
@@ -75,14 +77,20 @@ export async function clearIndex(): Promise<void> {
         const active = await getActiveCollection();
         if (!active) return;
         const { aliases } = await request(client.getCollectionAliases(active));
-        if (!isThreadCollection(active) || aliases.length !== 1 || aliases[0].alias_name !== alias) {
-            throw new HttpError(409, "Нельзя удалить стороннюю или общую коллекцию");
+        if (
+            !isThreadCollection(active) ||
+            aliases.length !== 1 ||
+            aliases[0].alias_name !== alias
+        ) {
+            throw new HttpError(
+                409,
+                "Нельзя удалить стороннюю или общую коллекцию",
+            );
         }
         await deleteCollection(active);
     });
 }
 
-// Поиски могут идти параллельно. Удаление ждёт, пока Qdrant вернёт результаты.
 export function getActiveIndex() {
     return locks.request(alias, { mode: "shared" }, readActiveIndex);
 }
@@ -94,7 +102,6 @@ async function readActiveIndex(): Promise<ThreadCollection | null> {
     const { config } = await request(client.getCollection(name));
     const avgLength = config.metadata?.avgLength;
     if (typeof avgLength !== "number" || avgLength <= 0) return null;
-    // Старые коллекции построены со стандартным b = 0,75.
     const b = config.metadata?.bm25B ?? 0.75;
     if (typeof b !== "number" || b < 0 || b > 1) return null;
     return { name, avgLength, bm25B: b };
@@ -104,21 +111,29 @@ function bm25(text: string, collection: ThreadCollection) {
     return {
         text,
         model: "qdrant/bm25",
-        options: { language: "russian", avg_len: collection.avgLength, b: collection.bm25B },
+        options: {
+            language: "russian",
+            avg_len: collection.avgLength,
+            b: collection.bm25B,
+        },
     };
 }
 
-export async function createThreadCollection(threads: readonly TelegramThread[]): Promise<ThreadCollection> {
+export async function createThreadCollection(
+    threads: readonly TelegramThread[],
+): Promise<ThreadCollection> {
     const words = threads.reduce((sum, thread) => {
         return sum + (thread.text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
     }, 0);
     const avgLength = words / threads.length || 1;
     const name = `${alias}_${randomUUID()}`;
-    const created = await request(client.createCollection(name, {
-        vectors: { dense: { size: embeddingSize, distance: "Cosine" } },
-        sparse_vectors: { words: { modifier: "idf" } },
-        metadata: { avgLength, bm25B },
-    }));
+    const created = await request(
+        client.createCollection(name, {
+            vectors: { dense: { size: embeddingSize, distance: "Cosine" } },
+            sparse_vectors: { words: { modifier: "idf" } },
+            metadata: { avgLength, bm25B },
+        }),
+    );
     if (!created) throw new HttpError(502, "Could not create collection");
     return { name, avgLength, bm25B };
 }
@@ -142,7 +157,9 @@ export async function saveThreads(
         payload: { text, sources },
     }));
 
-    const result = await request(client.upsert(collection.name, { points, wait: true }));
+    const result = await request(
+        client.upsert(collection.name, { points, wait: true }),
+    );
     if (result.status !== "completed") {
         throw new HttpError(502, "Qdrant did not finish writing threads");
     }
@@ -177,34 +194,45 @@ async function switchCollection(collection: string): Promise<void> {
     if (active) await removeUnused(active);
 }
 
-export function searchThreads(question: string, vector: number[], limit: number) {
-    return locks.request(alias, { mode: "shared" }, () => queryThreads(question, vector, limit));
+export function searchThreads(
+    question: string,
+    vector: number[],
+    limit: number,
+) {
+    return locks.request(alias, { mode: "shared" }, () =>
+        queryThreads(question, vector, limit),
+    );
 }
 
 async function queryThreads(
     question: string,
     vector: number[],
     limit: number,
-): Promise<TelegramSearchResult[]> {
+): Promise<TelegramThread[]> {
     const collection = await readActiveIndex();
     if (!collection) throw new HttpError(503, "Требуется индексация чата");
 
-    // Читаем обе выдачи из одной версии индекса, даже если alias переключится.
-    const { points } = await request(client.query(collection.name, {
-        prefetch: [
-            { using: "dense", query: vector, limit },
-            { using: "words", query: bm25(question, collection), limit },
-        ],
-        // Qdrant считает позиции с нуля. Первое место должно дать 1 / (k + 1).
-        query: { rrf: { k: rrfK + 1 } },
-        limit,
-        with_payload: true,
-        with_vector: false,
-    }));
+    const { points } = await request(
+        client.query(collection.name, {
+            prefetch: [
+                { using: "dense", query: vector, limit },
+                { using: "words", query: bm25(question, collection), limit },
+            ],
+            query: { rrf: { k: rrfK + 1 } },
+            limit,
+            with_payload: true,
+            with_vector: false,
+        }),
+    );
 
-    return points.map(({ id, score, payload }) => {
-        const thread = { rootId: id, text: payload?.text, sources: payload?.sources };
-        if (!isTelegramThread(thread)) throw new HttpError(502, "Invalid thread from Qdrant");
-        return { ...thread, score };
+    return points.map(({ id, payload }) => {
+        const thread = {
+            rootId: id,
+            text: payload?.text,
+            sources: payload?.sources,
+        };
+        if (!isTelegramThread(thread))
+            throw new HttpError(502, "Invalid thread from Qdrant");
+        return thread;
     });
 }

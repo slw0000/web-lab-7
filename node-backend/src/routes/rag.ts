@@ -12,13 +12,18 @@ import { answerQuestion } from "../services/answer.js";
 import { readQuestion } from "../validation/rag.js";
 import type { IndexingSource, PublishIndexUpdate } from "../types/Indexing.js";
 
-const readJson = express.raw({ type: "application/json", limit: "100mb", inflate: false });
+const readJson = express.raw({
+    type: "application/json",
+    limit: "100mb",
+    inflate: false,
+});
 let receiving = 0;
 let clearing = false;
 
 const readSource: RequestHandler = (req, res, next) => {
     if (clearing) throw new HttpError(409, "Идёт удаление индекса");
-    const hasBody = req.headers["transfer-encoding"] !== undefined ||
+    const hasBody =
+        req.headers["transfer-encoding"] !== undefined ||
         Number(req.headers["content-length"] ?? 0) > 0;
     if (!hasBody && !req.get("Content-Type")) {
         checkIndexCapacity(receiving);
@@ -26,9 +31,9 @@ const readSource: RequestHandler = (req, res, next) => {
         return;
     }
     if (!hasBody) throw new HttpError(400, "Пустой файл Telegram");
-    if (!req.is("application/json")) throw new HttpError(415, "Expected application/json");
+    if (!req.is("application/json"))
+        throw new HttpError(415, "Expected application/json");
 
-    // Учитываем и файлы, которые Express ещё читает в память.
     checkIndexCapacity(receiving);
     receiving++;
     readJson(req, res, (error) => {
@@ -63,7 +68,10 @@ export function createRagRouter(publish: PublishIndexUpdate) {
 
     router.delete("/index", async (_req, res) => {
         if (clearing || receiving > 0 || hasIndexingJobs()) {
-            throw new HttpError(409, "Дождитесь завершения индексации или удаления");
+            throw new HttpError(
+                409,
+                "Дождитесь завершения индексации или удаления",
+            );
         }
         clearing = true;
         try {
@@ -89,7 +97,8 @@ export function createRagRouter(publish: PublishIndexUpdate) {
         if (!authorization) throw new HttpError(401, "Authorization required");
         await getJavaUser(authorization);
 
-        if (!req.is("application/json")) throw new HttpError(415, "Expected application/json");
+        if (!req.is("application/json"))
+            throw new HttpError(415, "Expected application/json");
         const question = readQuestion(req.body);
         const controller = new AbortController();
         const onClose = () => controller.abort();

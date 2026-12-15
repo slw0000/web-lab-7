@@ -28,7 +28,6 @@ app.use("/realtime/api/rag", createRagRouter(publishIndexUpdate));
 
 app.use(errorHandler);
 
-// При совместном запуске контейнеров Qdrant может быть ещё не готов.
 for (let attempt = 1; attempt <= 5; attempt++) {
     try {
         await cleanupThreadCollections();

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useRagIndex } from '~/composables/useRagIndex';
 import type { IndexingStage } from '~/types/rag';
 
 const emit = defineEmits<{ cleared: [] }>();
@@ -18,15 +20,22 @@ const progress = computed(() => {
     if (starting.value) return 'Отправляем задание…';
     if (!job.value) return busy.value ? 'Получаем состояние задания…' : '';
     switch (job.value.status) {
-        case 'queued': return 'В очереди';
-        case 'running': return job.value.stage ? stages[job.value.stage] : 'Подготовка';
-        case 'completed': return 'Индекс обновлён';
-        case 'failed': return 'Ошибка индексации';
+        case 'queued':
+            return 'В очереди';
+        case 'running':
+            return job.value.stage ? stages[job.value.stage] : 'Подготовка';
+        case 'completed':
+            return 'Индекс обновлён';
+        case 'failed':
+            return 'Ошибка индексации';
     }
 });
 
 async function confirmClear() {
-    if (!window.confirm('Удалить индекс чата для всех пользователей? Поиск будет недоступен до новой индексации. Исходный JSON сохранится.')) return;
+    const confirmed = window.confirm(
+        'Удалить индекс чата для всех пользователей? Поиск будет недоступен до новой индексации. Исходный JSON сохранится.',
+    );
+    if (!confirmed) return;
     if (await clearIndex()) emit('cleared');
 }
 
@@ -55,11 +64,17 @@ function selectFile(event: Event) {
                 <span v-else-if="ready === false">Индекс отсутствует</span>
                 <span v-else>Статус неизвестен</span>
             </summary>
-            <p>После успешной индексации выбранная переписка заменит текущую для всех пользователей.</p>
+            <p>
+                После успешной индексации выбранная переписка заменит текущую для всех
+                пользователей.
+            </p>
             <form @submit.prevent="start(custom ? file : null)">
                 <fieldset :disabled="busy">
                     <legend>Источник сообщений</legend>
-                    <label><input v-model="custom" type="radio" :value="false" /> Стандартный архив</label>
+                    <label
+                        ><input v-model="custom" type="radio" :value="false" /> Стандартный
+                        архив</label
+                    >
                     <label><input v-model="custom" type="radio" :value="true" /> Свой JSON</label>
                     <label v-show="custom" class="upload">
                         result.json из Telegram Desktop, до 100 МиБ
@@ -69,18 +84,29 @@ function selectFile(event: Event) {
                     <button class="buttons" :disabled="busy || (custom && !file)">
                         Запустить индексацию
                     </button>
-                    <button v-if="ready" type="button" class="buttons delete-button"
-                            :disabled="busy" @click="confirmClear">
+                    <button
+                        v-if="ready"
+                        type="button"
+                        class="buttons delete-button"
+                        :disabled="busy"
+                        @click="confirmClear"
+                    >
                         {{ clearing ? 'Удаляем…' : 'Удалить индекс' }}
                     </button>
                 </fieldset>
             </form>
         </details>
-        <div v-if="progress" class="progress" role="status">
+        <div v-if="progress" role="status">
             <strong>{{ progress }}</strong>
-            <span v-if="job && job.total"> · Веток обработано {{ job.processed }} из {{ job.total }}</span>
-            <progress v-if="busy" aria-label="Индексация" :max="job?.total || 1"
-                      :value="job?.total ? job.processed : undefined"></progress>
+            <span v-if="job && job.total">
+                · Веток обработано {{ job.processed }} из {{ job.total }}</span
+            >
+            <progress
+                v-if="busy"
+                aria-label="Индексация"
+                :max="job?.total || 1"
+                :value="job?.total ? job.processed : undefined"
+            ></progress>
             <small v-if="job">ID задания {{ job.jobId }}</small>
             <p v-if="job?.error" role="alert">{{ job.error }}</p>
         </div>

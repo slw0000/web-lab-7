@@ -36,7 +36,6 @@ prepare_rank() {
             echo "Unexpected SHA-256 for $model" >&2
             exit 1
         fi
-        # Обновляем только шаблон в копии, работающий сервер сохраняет старый файл.
         cp "$model" qwen3.part
     else
         curl -fL --retry 2 -o qwen3.part \

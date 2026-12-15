@@ -12,7 +12,3 @@ export type TelegramThread = {
     text: string;
     sources: TelegramMessage[];
 };
-
-export type TelegramSearchResult = TelegramThread & {
-    score: number;
-};

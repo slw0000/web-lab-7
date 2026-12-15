@@ -45,9 +45,10 @@ function buildContext(threads: TelegramThread[]) {
 
         return thread.sources.map((message, index) => {
             const id = offset + index + 1;
-            const replyTo = message.replyToId === null
-                ? null
-                : numbers.get(message.replyToId) ?? null;
+            const replyTo =
+                message.replyToId === null
+                    ? null
+                    : (numbers.get(message.replyToId) ?? null);
 
             sources.set(id, {
                 id: message.id,
@@ -56,7 +57,13 @@ function buildContext(threads: TelegramThread[]) {
                 quote: message.text,
                 replyTo,
             });
-            return { id, replyTo, author: message.author, date: message.date, text: message.text };
+            return {
+                id,
+                replyTo,
+                author: message.author,
+                date: message.date,
+                text: message.text,
+            };
         });
     });
     return { context, sources };
@@ -68,12 +75,12 @@ function resolveSources(
 ): AnswerSource[] {
     const selected = new Set<number>();
 
-    // Уточнение цены или характеристики должно быть видно вместе с объявлением.
     for (const id of sourceIds) {
         let current: number | null = id;
         while (current !== null && !selected.has(current)) {
             const source = sources.get(current);
-            if (!source) throw new HttpError(502, "Groq returned an unknown source ID");
+            if (!source)
+                throw new HttpError(502, "Groq returned an unknown source ID");
             selected.add(current);
             current = source.replyTo;
         }
@@ -95,7 +102,7 @@ export async function answerQuestion(
     const started = performance.now();
     const metrics: Record<string, string | number> = {};
     try {
-        const threads = await searchTelegram(question, signal, metrics);
+        const threads = await searchTelegram(question, metrics, signal);
         signal?.throwIfAborted();
         if (threads.length === 0) {
             metrics.Generation = "0 ms";
@@ -107,7 +114,8 @@ export async function answerQuestion(
         const prompt = JSON.stringify({ question, threads: context });
         const generationStarted = performance.now();
         const result = await getLlmAnswer(systemPrompt, prompt, signal);
-        metrics.Generation = Math.round(performance.now() - generationStarted) + " ms";
+        metrics.Generation =
+            Math.round(performance.now() - generationStarted) + " ms";
         if (result.status === "not_found") {
             metrics.Sources = 0;
             return notFound();

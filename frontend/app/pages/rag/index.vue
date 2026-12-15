@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onScopeDispose, ref } from 'vue';
 import { useUserStore } from '~/stores/user';
 import type { AnswerResult } from '~/types/rag';
 import RagAnswer from '~/components/RagAnswer/RagAnswer.vue';
@@ -14,11 +15,13 @@ const examples = ['Кто продаёт холодильник?', 'Скольк
 const input = ref<HTMLTextAreaElement | null>(null);
 const question = ref('');
 const questionLength = computed(() => Array.from(question.value.trim()).length);
-const canAsk = computed(() => !pending.value && questionLength.value > 0 && questionLength.value <= maxQuestionLength);
 const submitted = ref('');
 const result = ref<AnswerResult | null>(null);
 const pending = ref(false);
 const error = ref('');
+const canAsk = computed(
+    () => !pending.value && questionLength.value > 0 && questionLength.value <= maxQuestionLength,
+);
 
 function useExample(example: string) {
     question.value = example;
@@ -76,8 +79,15 @@ onScopeDispose(() => controller.abort());
                     @keydown.enter.exact.prevent="ask"
                 ></textarea>
                 <button class="buttons" :disabled="!canAsk">
-                    <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"
-                         fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                        aria-hidden="true"
+                        width="19"
+                        height="19"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                    >
                         <circle cx="10" cy="10" r="7" />
                         <path d="M15 15l6 6" />
                     </svg>
@@ -86,15 +96,24 @@ onScopeDispose(() => controller.abort());
             </div>
             <div id="question-length">
                 <span v-if="questionLength > maxQuestionLength" class="error" role="alert">
-                    Сократите вопрос до {{ maxQuestionLength }} символов. Сейчас {{ questionLength }}.
+                    Сократите вопрос до {{ maxQuestionLength }} символов. Сейчас
+                    {{ questionLength }}.
                 </span>
                 <span v-else>{{ questionLength }} / {{ maxQuestionLength }}</span>
             </div>
             <div v-if="!result && !pending" class="examples">
-                <button v-for="example in examples" :key="example" type="button"
-                        @click="useExample(example)">{{ example }}</button>
+                <button
+                    v-for="example in examples"
+                    :key="example"
+                    type="button"
+                    @click="useExample(example)"
+                >
+                    {{ example }}
+                </button>
             </div>
-            <p id="privacy">В Groq отправляются вопрос, тексты найденных сообщений, даты и имена авторов.</p>
+            <p id="privacy">
+                В Groq отправляются вопрос, тексты найденных сообщений, даты и имена авторов.
+            </p>
         </form>
         <div aria-live="polite">
             <p v-if="pending">Ищем сообщения и готовим ответ…</p>

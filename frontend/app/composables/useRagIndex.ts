@@ -1,5 +1,6 @@
 import { FetchError } from 'ofetch';
 import { Subscription } from 'rxjs';
+import { computed, onMounted, onScopeDispose, ref } from 'vue';
 import { useUserStore } from '~/stores/user';
 import type { IndexingJob } from '~/types/rag';
 
@@ -9,15 +10,19 @@ const path = '/rag/index';
 function isIndexingJob(value: unknown): value is IndexingJob {
     if (!value || typeof value !== 'object') return false;
     const job = value as Partial<IndexingJob>;
-    return typeof job.jobId === 'string' &&
+    return (
+        typeof job.jobId === 'string' &&
         ['queued', 'running', 'completed', 'failed'].includes(job.status ?? '') &&
-        (job.stage === null || ['reading', 'embedding', 'saving', 'finalizing'].includes(job.stage ?? '')) &&
-        Number.isSafeInteger(job.processed) && Number.isSafeInteger(job.total) &&
-        (job.error === null || typeof job.error === 'string');
+        (job.stage === null ||
+            ['reading', 'embedding', 'saving', 'finalizing'].includes(job.stage ?? '')) &&
+        Number.isSafeInteger(job.processed) &&
+        Number.isSafeInteger(job.total) &&
+        (job.error === null || typeof job.error === 'string')
+    );
 }
 
 export function useRagIndex() {
-    const app = useNuxtApp();
+    const nuxtApp = useNuxtApp();
     const key = 'rag-index:' + useUserStore().user?.id;
     const subscriptions = new Subscription();
     const controller = new AbortController();
@@ -35,7 +40,7 @@ export function useRagIndex() {
     async function checkIndex() {
         const check = ++checkNumber;
         try {
-            const state = await app.$api<{ ready: boolean }>(path, options);
+            const state = await nuxtApp.$api<{ ready: boolean }>(path, options);
             if (check === checkNumber) ready.value = state.ready;
         } catch {
             if (check === checkNumber) ready.value = null;
@@ -65,11 +70,14 @@ export function useRagIndex() {
         if (!id) return;
         const previous = job.value;
         try {
-            const current = await app.$api<IndexingJob>(path + '/' + encodeURIComponent(id), options);
-            // За время HTTP-запроса по WebSocket мог прийти более свежий снимок.
+            const current = await nuxtApp.$api<IndexingJob>(
+                path + '/' + encodeURIComponent(id),
+                options,
+            );
             if (activeId.value === id && previous === job.value) update(current);
         } catch (reason) {
-            if (activeId.value !== id || previous !== job.value || controller.signal.aborted) return;
+            if (activeId.value !== id || previous !== job.value || controller.signal.aborted)
+                return;
             if (reason instanceof FetchError && reason.status === 404) {
                 activeId.value = null;
                 job.value = null;
@@ -88,7 +96,7 @@ export function useRagIndex() {
         clearing.value = true;
         error.value = '';
         try {
-            await app.$api(path, { ...options, method: 'DELETE' });
+            await nuxtApp.$api(path, { ...options, method: 'DELETE' });
             checkNumber++;
             ready.value = false;
             job.value = null;
@@ -109,7 +117,7 @@ export function useRagIndex() {
         error.value = '';
         job.value = null;
         try {
-            const snapshot = await app.$api<IndexingJob>(path, {
+            const snapshot = await nuxtApp.$api<IndexingJob>(path, {
                 ...options,
                 method: 'POST',
                 ...(file ? { body: file, headers: { 'Content-Type': 'application/json' } } : {}),
@@ -117,13 +125,13 @@ export function useRagIndex() {
             activeId.value = snapshot.jobId;
             sessionStorage.setItem(key, snapshot.jobId);
             update(snapshot);
-            // Первые события могут прийти ещё до ответа на POST.
             void refresh();
         } catch (reason) {
             if (reason instanceof FetchError && reason.status === 429) {
                 error.value = 'Очередь заполнена. Попробуйте позже.';
             } else {
-                error.value = reason instanceof Error ? reason.message : 'Не удалось начать индексацию';
+                error.value =
+                    reason instanceof Error ? reason.message : 'Не удалось начать индексацию';
             }
         } finally {
             starting.value = false;
@@ -132,13 +140,17 @@ export function useRagIndex() {
 
     onMounted(() => {
         activeId.value = sessionStorage.getItem(key);
-        subscriptions.add(app.$ragIndexUpdates$.subscribe((value: unknown) => {
-            if (isIndexingJob(value) && value.jobId === activeId.value) update(value);
-        }));
-        subscriptions.add(app.$studentSocketReady$.subscribe(() => {
-            void refresh();
-            void checkIndex();
-        }));
+        subscriptions.add(
+            nuxtApp.$ragIndexUpdates$.subscribe((value: unknown) => {
+                if (isIndexingJob(value) && value.jobId === activeId.value) update(value);
+            }),
+        );
+        subscriptions.add(
+            nuxtApp.$studentSocketReady$.subscribe(() => {
+                void refresh();
+                void checkIndex();
+            }),
+        );
         void checkIndex();
         void refresh();
     });

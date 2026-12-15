@@ -1,4 +1,4 @@
-export type AnswerStatus = "complete" | "partial" | "not_found";
+type AnswerStatus = "complete" | "partial" | "not_found";
 
 export type RagAnswer = {
     status: AnswerStatus;

@@ -1,15 +1,15 @@
 import { getEmbedding, rerank } from "../clients/llama.js";
 import { searchThreads } from "../clients/qdrant.js";
-import type { TelegramSearchResult } from "../types/TelegramHistory.js";
+import type { TelegramThread } from "../types/TelegramHistory.js";
 
 const candidateLimit = 100;
 const topK = 10;
 
 export async function searchTelegram(
     question: string,
+    metrics: Record<string, string | number>,
     signal?: AbortSignal,
-    metrics: Record<string, string | number> = {},
-): Promise<TelegramSearchResult[]> {
+): Promise<TelegramThread[]> {
     const started = performance.now();
     const vector = await getEmbedding(question, signal);
     const embedded = performance.now();
