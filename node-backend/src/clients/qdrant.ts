@@ -12,8 +12,10 @@ import { embeddingSize } from "./llama.js";
 type ThreadCollection = {
     name: string;
     avgLength: number;
+    bm25B: number;
 };
 
+const bm25B = 0.25;
 const rrfK = 60;
 const alias = process.env.QDRANT_ALIAS ?? "telegram_threads";
 const client = new QdrantClient({
@@ -45,14 +47,17 @@ export async function getActiveIndex(): Promise<ThreadCollection | null> {
     const { config } = await request(client.getCollection(name));
     const avgLength = config.metadata?.avgLength;
     if (typeof avgLength !== "number" || avgLength <= 0) return null;
-    return { name, avgLength };
+    // Старые коллекции построены со стандартным b = 0,75.
+    const b = config.metadata?.bm25B ?? 0.75;
+    if (typeof b !== "number" || b < 0 || b > 1) return null;
+    return { name, avgLength, bm25B: b };
 }
 
-function bm25(text: string, avgLength: number) {
+function bm25(text: string, collection: ThreadCollection) {
     return {
         text,
         model: "qdrant/bm25",
-        options: { language: "russian", avg_len: avgLength },
+        options: { language: "russian", avg_len: collection.avgLength, b: collection.bm25B },
     };
 }
 
@@ -65,10 +70,10 @@ export async function createThreadCollection(threads: readonly TelegramThread[])
     const created = await request(client.createCollection(name, {
         vectors: { dense: { size: embeddingSize, distance: "Cosine" } },
         sparse_vectors: { words: { modifier: "idf" } },
-        metadata: { avgLength },
+        metadata: { avgLength, bm25B },
     }));
     if (!created) throw new HttpError(502, "Could not create collection");
-    return { name, avgLength };
+    return { name, avgLength, bm25B };
 }
 
 export async function saveThreads(
@@ -85,7 +90,7 @@ export async function saveThreads(
         id: rootId,
         vector: {
             dense: embeddings[index],
-            words: bm25(text, collection.avgLength),
+            words: bm25(text, collection),
         },
         payload: { text, sources },
     }));
@@ -132,7 +137,7 @@ export async function searchThreads(
     const { points } = await request(client.query(collection.name, {
         prefetch: [
             { using: "dense", query: vector, limit },
-            { using: "words", query: bm25(question, collection.avgLength), limit },
+            { using: "words", query: bm25(question, collection), limit },
         ],
         // Qdrant считает позиции с нуля. Первое место должно дать 1 / (k + 1).
         query: { rrf: { k: rrfK + 1 } },

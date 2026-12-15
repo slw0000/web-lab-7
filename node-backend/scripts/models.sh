@@ -23,15 +23,26 @@ prepare_embed() {
 
 prepare_rank() {
     local original=22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48
-    local configured=76ef118d44725d8535b3178874f7492ae4c54263d5a7a6423e199e9376f798c9
+    local previous=76ef118d44725d8535b3178874f7492ae4c54263d5a7a6423e199e9376f798c9
+    local configured=facc32f4153df62bfeb612b1f75d0b917cb95062537ad671091d4aaa4f0127d4
     local model=qwen3-reranker-en.gguf
     if [[ -f "$model" ]]; then
-        verify "$model" "$configured"
-        return
+        local checksum
+        checksum=$(shasum -a 256 "$model")
+        if [[ ${checksum%% *} == "$configured" ]]; then
+            return
+        fi
+        if [[ ${checksum%% *} != "$previous" ]]; then
+            echo "Unexpected SHA-256 for $model" >&2
+            exit 1
+        fi
+        # Обновляем только шаблон в копии, работающий сервер сохраняет старый файл.
+        cp "$model" qwen3.part
+    else
+        curl -fL --retry 2 -o qwen3.part \
+            "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/main/qwen3-reranker-0.6b-q8_0.gguf"
+        verify qwen3.part "$original"
     fi
-    curl -fL --retry 2 -o qwen3.part \
-        "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/main/qwen3-reranker-0.6b-q8_0.gguf"
-    verify qwen3.part "$original"
     node "$scripts/prepareReranker.ts" qwen3.part
     verify qwen3.part "$configured"
     mv qwen3.part "$model"
@@ -41,7 +52,7 @@ case "${1:-}" in
     prepare) prepare_embed; prepare_rank; exit 0 ;;
     embed)
         prepare_embed
-        set -- -m bge-m3.gguf --embedding --pooling cls --port 8081 -ub 8192 -np 1
+        set -- -m bge-m3.gguf --embedding --pooling cls --port 8081 -ub 8192 -np 4
         ;;
     rank)
         prepare_rank

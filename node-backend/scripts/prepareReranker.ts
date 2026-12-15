@@ -3,7 +3,7 @@ import { open } from "node:fs/promises";
 const template = `<|im_start|>system
 Judge relevance. Answer only "yes" or "no".<|im_end|>
 <|im_start|>user
-<Instruct>: For a product name, price or buy request, find sellers offering it. Reject buyers, questions and sold items. If asked who wants to buy, find buyers instead.
+<Instruct>: Match marketplace listings to the item and details asked. Prefer sellers for prices or buying. Include sold items for past sales. Find buyers for demand questions.
 <Query>: {query}
 <Document>: {document}<|im_end|>
 <|im_start|>assistant
@@ -13,7 +13,7 @@ Judge relevance. Answer only "yes" or "no".<|im_end|>
 
 `;
 
-// models.sh проверяет SHA-256 исходной GGUF-сборки до изменения метаданных.
+// models.sh проверяет SHA-256 файла до изменения метаданных.
 const file = await open(process.argv[2], "r+");
 try {
     const header = Buffer.alloc(4096);

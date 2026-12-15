@@ -51,7 +51,7 @@ function buildContext(threads: TelegramThread[]) {
                 quote: message.text,
                 replyTo,
             });
-            return { id, replyTo, date: message.date, text: message.text };
+            return { id, replyTo, author: message.author, date: message.date, text: message.text };
         });
     });
     return { context, sources };

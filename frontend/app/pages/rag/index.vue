@@ -76,7 +76,7 @@ onScopeDispose(() => controller.abort());
                 <button v-for="example in examples" :key="example" type="button"
                         @click="useExample(example)">{{ example }}</button>
             </div>
-            <p id="privacy">Вопрос и найденные фрагменты переписки отправляются в Groq.</p>
+            <p id="privacy">В Groq отправляются вопрос, тексты найденных сообщений, даты и имена авторов.</p>
         </form>
         <div aria-live="polite">
             <p v-if="pending">Ищем сообщения и готовим ответ…</p>
