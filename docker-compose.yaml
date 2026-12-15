@@ -48,6 +48,10 @@ services:
     volumes:
       - qdrant-data:/qdrant/storage
 
+  models:
+    provider:
+      type: ./node-backend/scripts/models.sh
+
   node-backend:
     build: ./node-backend
     env_file:
@@ -56,13 +60,13 @@ services:
     environment:
       JAVA_API_BASE_URL: http://backend:8080/api/
       QDRANT_URL: http://qdrant:6333
-      LLAMA_EMBED_URL: http://host.docker.internal:8081
-      LLAMA_RERANK_URL: http://host.docker.internal:8082
+      MODEL_RUNNER_URL: http://model-runner.docker.internal/engines/llama.cpp/
       TELEGRAM_THREADS_PATH: /app/data/telegram-threads.json
     volumes:
       - ./data:/app/data:ro
     depends_on:
       - qdrant
+      - models
 
   nginx:
     image: nginx:stable-alpine

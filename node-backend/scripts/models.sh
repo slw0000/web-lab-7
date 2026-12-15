@@ -47,16 +47,40 @@ prepare_rank() {
     mv qwen3.part "$model"
 }
 
-case "${1:-}" in
-    prepare) prepare_embed; prepare_rank; exit 0 ;;
-    embed)
-        prepare_embed
-        set -- -m bge-m3.gguf --embedding --pooling cls --port 8081 -ub 8192 -np 4
+embedding=lab7local/bge-m3:daec91ff
+reranker=lab7local/qwen3:en-facc32f4
+
+configure() {
+    local model=$1 file=$2 prepare=$3 mode=$4 context=$5
+    shift 5
+    if ! docker model inspect "$model" >/dev/null 2>&1; then
+        "$prepare"
+        docker model package --gguf "$cache/$file" --context-size "$context" "$model" 2>&1 | tail -c 200
+    fi
+    if docker model configure show "$model" | node -e '
+        const [mode, ...flags] = process.argv.slice(1);
+        const configs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        process.exit(configs.some(c => c.Mode === mode &&
+            JSON.stringify(c.Config["runtime-flags"]) === JSON.stringify(flags)) ? 0 : 1);
+    ' "$mode" --mmap "$@"; then
+        return
+    fi
+    docker model configure --mode "$mode" "$model" -- --mmap "$@"
+    for attempt in {1..15}; do
+        if ! docker model ps | grep -F "$model" | grep -q Loading; then break; fi
+        sleep 1
+    done
+    docker model unload "$model"
+}
+
+case " $* " in
+    *" metadata "*) exit 0 ;;
+    *" up "*)
+        exec >> "$cache/compose.log" 2>&1
+        docker desktop enable model-runner
+        configure "$embedding" bge-m3.gguf prepare_embed embedding 8192 --pooling cls -np 4 -b 8192 -ub 8192
+        configure "$reranker" qwen3-reranker-en.gguf prepare_rank reranking 2048 -np 1 -b 2048 -ub 2048
         ;;
-    rank)
-        prepare_rank
-        set -- -m qwen3-reranker-en.gguf --reranking --port 8082 -ub 2048 -np 4
-        ;;
-    *) echo "Usage: models.sh prepare|embed|rank" >&2; exit 1 ;;
+    *" down "*|*" stop "*) docker model unload "$embedding" "$reranker" >&2 ;;
+    *) exit 0 ;;
 esac
-exec llama-server "$@" -c 8192 -b 8192 --host 127.0.0.1

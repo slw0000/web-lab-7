@@ -1,7 +1,6 @@
 import { HttpError } from "../errors/HttpError.js";
 
-const embeddingUrl = process.env.LLAMA_EMBED_URL ?? "http://localhost:8081";
-const rerankerUrl = process.env.LLAMA_RERANK_URL ?? "http://localhost:8082";
+const baseUrl = process.env.MODEL_RUNNER_URL ?? "http://localhost:12434/engines/llama.cpp/";
 export const embeddingSize = 1024;
 
 async function request(
@@ -58,9 +57,9 @@ export async function getEmbeddings(
 ): Promise<number[][]> {
     if (texts.length === 0) return [];
     const result = await request(
-        new URL("/v1/embeddings", embeddingUrl),
+        new URL("v1/embeddings", baseUrl),
         {
-            model: "bge-m3",
+            model: "lab7local/bge-m3:daec91ff",
             input: texts,
         },
         signal,
@@ -109,8 +108,9 @@ export async function rerank(
     if (documents.length === 0) return [];
     const count = Math.min(limit, documents.length);
     const result = await request(
-        new URL("/v1/rerank", rerankerUrl),
+        new URL("rerank", baseUrl),
         {
+            model: "lab7local/qwen3:en-facc32f4",
             query,
             documents,
             top_n: count,

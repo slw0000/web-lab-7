@@ -1,4 +1,5 @@
 import { setTimeout } from "node:timers/promises";
+import { getEmbedding, rerank } from "./clients/llama.js";
 import { cleanupThreadCollections } from "./clients/qdrant.js";
 import express from "express";
 import { createStudentEventsRouter } from "./routes/studentEvents.js";
@@ -35,6 +36,15 @@ for (let attempt = 1; attempt <= 5; attempt++) {
     } catch (error) {
         if (attempt === 5) console.warn("Skipping index cleanup", error);
         else await setTimeout(1000);
+    }
+}
+
+if (process.env.MODEL_RUNNER_URL) {
+    try {
+        await getEmbedding("проверка");
+        await rerank("проверка", ["проверка"], 1);
+    } catch (error) {
+        console.warn("Model Runner warm-up failed", error);
     }
 }
 
