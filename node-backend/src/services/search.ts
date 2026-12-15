@@ -1,5 +1,6 @@
 import { getEmbedding, rerank } from "../clients/llama.js";
 import { searchThreads } from "../clients/qdrant.js";
+import type { SearchMetrics } from "../types/RagAnswer.js";
 import type { TelegramThread } from "../types/TelegramHistory.js";
 
 const candidateLimit = 100;
@@ -7,23 +8,23 @@ const topK = 10;
 
 export async function searchTelegram(
     question: string,
-    metrics: Record<string, string | number>,
+    metrics: SearchMetrics,
     signal?: AbortSignal,
 ): Promise<TelegramThread[]> {
     const started = performance.now();
     const vector = await getEmbedding(question, signal);
     const embedded = performance.now();
-    metrics.Embedding = Math.round(embedded - started) + " ms";
+    metrics.embeddingMs = Math.round(embedded - started);
     signal?.throwIfAborted();
     const candidates = await searchThreads(question, vector, candidateLimit);
     const retrieved = performance.now();
-    metrics["Hybrid search"] = Math.round(retrieved - embedded) + " ms";
-    metrics.Candidates = candidates.length;
+    metrics.hybridMs = Math.round(retrieved - embedded);
+    metrics.candidates = candidates.length;
     signal?.throwIfAborted();
 
     const documents = candidates.map((thread) => thread.text);
     const indices = await rerank(question, documents, topK, signal);
-    metrics.Reranking = Math.round(performance.now() - retrieved) + " ms";
-    metrics.Selected = indices.length;
+    metrics.rerankingMs = Math.round(performance.now() - retrieved);
+    metrics.selected = indices.length;
     return indices.map((index) => candidates[index]);
 }

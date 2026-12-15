@@ -79,7 +79,7 @@ docker compose exec db psql -U lab3 -d lab3 -c "UPDATE users SET role='ADMIN' WH
 
 Войдите заново, откройте [Поиск по чату](http://localhost:2000/rag) → **Индексация чата**, выберите архив и нажмите **Запустить индексацию**. После завершения задайте вопрос, например «За сколько продавали BenQ BL2706HT?».
 
-При повторном запуске достаточно выполнить `docker compose up -d`. Команда `docker compose down` сохраняет базу и индекс. Время этапов поиска видно в `docker compose logs -f node-backend`.
+При повторном запуске достаточно выполнить `docker compose up -d`. Команда `docker compose down` сохраняет базу и индекс. Время этапов поиска и количество кандидатов видны в разделе «Метрики поиска» под ответом и в `docker compose logs -f node-backend`.
 
 ## Основные маршруты API
 

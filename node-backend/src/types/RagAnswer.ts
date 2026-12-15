@@ -13,7 +13,18 @@ export type AnswerSource = {
     quote: string;
 };
 
+export type SearchMetrics = {
+    embeddingMs: number;
+    hybridMs: number;
+    rerankingMs: number;
+    generationMs: number;
+    totalMs: number;
+    candidates: number;
+    selected: number;
+};
+
 export type AnswerResult = {
+    metrics: SearchMetrics;
     status: AnswerStatus;
     answer: string;
     sources: AnswerSource[];

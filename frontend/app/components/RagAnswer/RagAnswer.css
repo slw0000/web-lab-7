@@ -41,3 +41,45 @@ blockquote {
     font-size: 1rem;
     margin: 0.4rem 0 0;
 }
+
+.metrics {
+    padding: 0.85rem 1rem;
+    background: var(--color-surface, white);
+    border: 1px solid var(--color-border-light);
+    border-radius: 0.5rem;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.metrics summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.metrics p {
+    margin: 0.75rem 0 0;
+    color: var(--muted);
+}
+
+.stage {
+    display: grid;
+    grid-template-columns: minmax(0, 10rem) 1fr 5.5rem;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.6rem;
+}
+
+.stage > :last-child {
+    text-align: right;
+}
+
+.track {
+    height: 0.4rem;
+    background: var(--color-border-light);
+}
+
+.track span {
+    display: block;
+    height: 100%;
+    background: var(--color-button-default);
+}
