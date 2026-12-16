@@ -21,34 +21,39 @@ prepare_embed() {
     mv bge-m3.part bge-m3.gguf
 }
 
-prepare_rank() {
+prepare_rank() (
     local original=22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48
-    local previous=76ef118d44725d8535b3178874f7492ae4c54263d5a7a6423e199e9376f798c9
-    local configured=facc32f4153df62bfeb612b1f75d0b917cb95062537ad671091d4aaa4f0127d4
-    local model=qwen3-reranker-en.gguf
-    if [[ -f "$model" ]]; then
-        local checksum
-        checksum=$(shasum -a 256 "$model")
-        if [[ ${checksum%% *} == "$configured" ]]; then
-            return
-        fi
-        if [[ ${checksum%% *} != "$previous" ]]; then
-            echo "Unexpected SHA-256 for $model" >&2
-            exit 1
-        fi
-        cp "$model" qwen3.part
-    else
+    local source=qwen3-reranker-0.6b.gguf
+    local configured=8e92b4ed0c9eb9f2c9c22243a48510888442d38c1722f34cba65c13ad28e0e01
+    if [[ -f "$rank_file" ]]; then
+        verify "$rank_file" "$configured"
+        return
+    fi
+    if [[ ! -f "$source" ]]; then
         curl -fL --retry 2 -o qwen3.part \
             "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/main/qwen3-reranker-0.6b-q8_0.gguf"
         verify qwen3.part "$original"
+        mv qwen3.part "$source"
+    else
+        verify "$source" "$original"
     fi
-    node "$scripts/prepareReranker.ts" qwen3.part
-    verify qwen3.part "$configured"
-    mv qwen3.part "$model"
-}
+
+    local output
+    output=$(mktemp -d "$cache/rerank.XXXXXX")
+    trap 'rm -f "$output/model.gguf"; rmdir "$output"' EXIT
+    docker run --rm \
+        -v "$cache/$source:/original.gguf:ro" \
+        -v "$scripts/reranker-config.json:/reranker-config.json:ro" \
+        -v "$scripts/prepareReranker.py:/prepare.py:ro" \
+        -v "$output:/out" python:3.12-slim \
+        sh -ec 'pip install -q --no-cache-dir --timeout 60 gguf==0.19.0 && python /prepare.py'
+    verify "$output/model.gguf" "$configured"
+    mv "$output/model.gguf" "$rank_file"
+)
 
 embedding=lab7local/bge-m3:daec91ff
-reranker=lab7local/qwen3:en-facc32f4
+reranker=lab7local/qwen3:en-8e92b4ed
+rank_file=qwen3-reranker-8e92b4ed.gguf
 
 configure() {
     local model=$1 file=$2 prepare=$3 mode=$4 context=$5
@@ -79,7 +84,7 @@ case " $* " in
         exec >> "$cache/compose.log" 2>&1
         docker desktop enable model-runner
         configure "$embedding" bge-m3.gguf prepare_embed embedding 8192 --pooling cls -np 4 -b 8192 -ub 8192
-        configure "$reranker" qwen3-reranker-en.gguf prepare_rank reranking 2048 -np 1 -b 2048 -ub 2048
+        configure "$reranker" "$rank_file" prepare_rank reranking 2048 -np 1 -b 2048 -ub 2048
         ;;
     *" down "*|*" stop "*) docker model unload "$embedding" "$reranker" >&2 ;;
     *) exit 0 ;;

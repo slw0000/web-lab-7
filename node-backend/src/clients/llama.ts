@@ -110,7 +110,7 @@ export async function rerank(
     const result = await request(
         new URL("rerank", baseUrl),
         {
-            model: "lab7local/qwen3:en-facc32f4",
+            model: "lab7local/qwen3:en-8e92b4ed",
             query,
             documents,
             top_n: count,

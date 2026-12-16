@@ -1,0 +1,8 @@
+{
+    "chat_template": [
+        {
+            "name": "rerank",
+            "template": "<|im_start|>system\nJudge relevance. Answer only \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n<Instruct>: Match marketplace listings to the item and details asked. Prefer sellers for prices or buying. Include sold items for past sales. Find buyers for demand questions.\n<Query>: {query}\n<Document>: {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+        }
+    ]
+}
