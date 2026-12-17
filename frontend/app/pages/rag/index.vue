@@ -112,7 +112,7 @@ onScopeDispose(() => controller.abort());
                 </button>
             </div>
             <p id="privacy">
-                В Groq отправляются вопрос, тексты найденных сообщений, даты и имена авторов.
+                В Groq отправляются вопрос, тексты и ID найденных сообщений, даты и имена авторов.
             </p>
         </form>
         <div aria-live="polite">

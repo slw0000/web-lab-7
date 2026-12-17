@@ -21,8 +21,8 @@ const systemPrompt = `Ты помогаешь разобраться в пере
 Указывай существенные условия продажи. Если скидка зависит от срока, самовывоза или покупки нескольких вещей, приведи условие вместе со сниженной ценой.
 Отличай предложение продать от просьбы купить. Учитывай сообщения о продаже или снятии объявления.
 Не утверждай, что товар доступен сейчас, если это не подтверждено.
-В sourceIds перечисли номера id конкретных сообщений, подтверждающих ответ, включая уточнения.
-Если важны и объявление, и ответ на него, укажи оба id. Используй внутренние номера только в sourceIds.
+В sourceIds перечисли значения поля id сообщений, подтверждающих ответ, включая уточнения. Не используй номера объявлений из текста.
+Если важны и объявление, и ответ на него, укажи оба id.
 В answer не упоминай id, replyTo, номера сообщений, веток или объявлений даже в скобках. Сохраняй обозначения моделей, цены и другие фактические числа.
 Связывай примеры с именами из author, если они известны. Не придумывай имена и контакты. У публикации от имени канала отличай автора от продавца.
 Примеры стиля для answer (вымышленные данные):
@@ -41,40 +41,23 @@ function notFound(metrics: SearchMetrics): AnswerResult {
     };
 }
 
-type ContextSource = AnswerSource & {
+type ContextSource = {
+    id: number;
     replyTo: number | null;
+    author: string | null;
+    date: string;
+    text: string;
 };
 
 function buildContext(threads: TelegramThread[]) {
     const sources = new Map<number, ContextSource>();
     const context = threads.map((thread) => {
-        const numbers = new Map<number, number>();
-        const offset = sources.size;
-        thread.sources.forEach((message, index) => {
-            numbers.set(message.id, offset + index + 1);
-        });
-
-        return thread.sources.map((message, index) => {
-            const id = offset + index + 1;
-            const replyTo =
-                message.replyToId === null
-                    ? null
-                    : (numbers.get(message.replyToId) ?? null);
-
-            sources.set(id, {
-                id: message.id,
-                author: message.author,
-                date: message.date,
-                quote: message.text,
-                replyTo,
-            });
-            return {
-                id,
-                replyTo,
-                author: message.author,
-                date: message.date,
-                text: message.text,
-            };
+        const ids = new Set(thread.sources.map((message) => message.id));
+        return thread.sources.map(({ id, replyToId, author, date, text }) => {
+            const replyTo = replyToId !== null && ids.has(replyToId) ? replyToId : null;
+            const source = { id, replyTo, author, date, text };
+            sources.set(id, source);
+            return source;
         });
     });
     return { context, sources };
@@ -97,13 +80,9 @@ function resolveSources(
         }
     }
 
-    const result: AnswerSource[] = [];
-    for (const [number, source] of sources) {
-        if (!selected.has(number)) continue;
-        const { id, author, date, quote } = source;
-        result.push({ id, author, date, quote });
-    }
-    return result;
+    return Array.from(sources.values())
+        .filter(({ id }) => selected.has(id))
+        .map(({ id, author, date, text }) => ({ id, author, date, quote: text }));
 }
 
 export async function answerQuestion(
