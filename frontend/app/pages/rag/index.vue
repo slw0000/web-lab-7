@@ -11,8 +11,6 @@ const userStore = useUserStore();
 const { $api } = useNuxtApp();
 const controller = new AbortController();
 const maxQuestionLength = 1000;
-const examples = ['Кто продаёт холодильник?', 'Сколько стоит микроволновка?'];
-const input = ref<HTMLTextAreaElement | null>(null);
 const question = ref('');
 const questionLength = computed(() => Array.from(question.value.trim()).length);
 const submitted = ref('');
@@ -22,11 +20,6 @@ const error = ref('');
 const canAsk = computed(
     () => !pending.value && questionLength.value > 0 && questionLength.value <= maxQuestionLength,
 );
-
-function useExample(example: string) {
-    question.value = example;
-    input.value?.focus();
-}
 
 function resetAnswer() {
     submitted.value = '';
@@ -69,7 +62,6 @@ onScopeDispose(() => controller.abort());
             <div class="query">
                 <textarea
                     id="question"
-                    ref="input"
                     v-model="question"
                     rows="2"
                     placeholder="Задайте вопрос по переписке"
@@ -100,16 +92,6 @@ onScopeDispose(() => controller.abort());
                     {{ questionLength }}.
                 </span>
                 <span v-else>{{ questionLength }} / {{ maxQuestionLength }}</span>
-            </div>
-            <div v-if="!result && !pending" class="examples">
-                <button
-                    v-for="example in examples"
-                    :key="example"
-                    type="button"
-                    @click="useExample(example)"
-                >
-                    {{ example }}
-                </button>
             </div>
             <p id="privacy">
                 В Groq отправляются вопрос, тексты и ID найденных сообщений, даты и имена авторов.

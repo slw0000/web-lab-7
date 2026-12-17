@@ -21,8 +21,7 @@ label {
     font-weight: 600;
 }
 
-.query,
-.examples {
+.query {
     display: flex;
     gap: 0.75rem;
     margin-top: 0.75rem;
@@ -49,25 +48,6 @@ textarea:focus {
     gap: 0.5rem;
     margin: 0;
     padding: 0.65rem 1rem;
-}
-
-.examples {
-    flex-wrap: wrap;
-    gap: 0.35rem 1rem;
-}
-
-.examples button {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: #3545bd;
-    font-size: 0.95rem;
-    text-align: left;
-    cursor: pointer;
-}
-
-.examples button:hover {
-    text-decoration: underline;
 }
 
 #question-length {
